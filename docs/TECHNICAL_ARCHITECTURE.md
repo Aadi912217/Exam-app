@@ -1,8 +1,8 @@
 # Technical Architecture Document — CadrePrep
 
-**Document Status:** Phase 1 Implemented (`com.azanahmed.cadreprep`); Phases 2–7 Target Architecture  
-**Current Phase 1 Stack:** Kotlin `2.4.21`, Jetpack Compose, Material 3, DataStore Preferences `1.1.7`, Navigation Compose `2.8.9`, `kotlinx-serialization-json` `1.13.0`  
-**Full Target Stack (Phases 2–7):** Adds Room, WorkManager, Firebase (Auth, Firestore, App Check, AI Logic)
+**Document Status:** Phase 2 Implemented (`com.azanahmed.cadreprep`); Phases 3–7 Target Architecture  
+**Current Phase 2 Stack:** Kotlin `2.4.21`, Jetpack Compose, Material 3, Room `2.7.0` (KSP `2.3.14`), DataStore Preferences `1.1.7`, Navigation Compose `2.8.9`, `kotlinx-serialization-json` `1.13.0`  
+**Full Target Stack (Phases 3–7):** Adds WorkManager, Charting library (Phase 4), Firebase (Auth, Firestore, App Check, AI Logic)
 
 ---
 
@@ -10,10 +10,10 @@
 
 All architectural decisions align strictly with the verified project configuration in `gradle/libs.versions.toml` and `app/build.gradle.kts` (no invented versions):
 
-- **Build & Language:** Android Gradle Plugin `9.1.1`, Kotlin `2.4.21`, KSP `2.3.14`, Java 11 bytecode target.
+- **Build & Language:** Android Gradle Plugin `9.1.1`, Kotlin `2.4.21`, KSP `2.3.14`, Java 11 bytecode target (`gradle` CLI in headless container environments).
 - **SDK Levels:** `minSdk = 24`, `targetSdk = 36`, `compileSdk = 36.1`.
 - **UI & Navigation:** Compose BOM `2024.09.00`, Material 3, Material Icons Extended, Navigation Compose `2.8.9`, Activity Compose `1.10.1`, Lifecycle Compose `2.8.7`.
-- **Local Persistence:** Room `2.7.0` (`room-runtime`, `room-ktx`, `room-compiler` via KSP), DataStore Preferences `1.1.7`.
+- **Local Persistence:** Room `2.7.0` (`room-runtime`, `room-ktx`, `room-testing`, `room-compiler` via KSP with `room.schemaLocation` -> `app/schemas/`), DataStore Preferences `1.1.7`.
 - **Networking & Serialization:** `kotlinx-serialization-json` `1.13.0` (added and enabled in Phase 1 for Navigation Compose type-safe `@Serializable` routes); Retrofit `2.12.0`, OkHttp `4.10.0`, Moshi `1.15.2` reserved in `libs.versions.toml` and commented out in `app/build.gradle.kts` until Phase 5+.
 - **Async:** Kotlin Coroutines `1.10.2` (`coroutines-core`, `coroutines-android`, `coroutines-test`).
 - **Firebase & Identity:** Firebase BoM `35.1.0` (`firebase-firestore`, `firebase-auth`, `firebase-ai`, `firebase-appcheck-recaptcha`, `firebase-appcheck-debug`), Jetpack Credential Manager `1.5.0`, Google Identity (`googleid` `1.1.1`).
@@ -42,35 +42,35 @@ The app follows a pragmatic 3-layer **MVVM + Repository** architecture optimized
    - **Local Data Sources:** Room DAOs + `AppDatabase`, DataStore Preferences, internal app file staging directory for pack decompression/verification.
    - **Remote Data Sources (Phase 5+):** `FirestoreDataSource`, `ContentPackDownloader` (OkHttp streaming / Firebase Storage / CDN), `AiTutorDataSource` (`Firebase.ai` in Phase 6).
 
-### 2.2 Feature-Oriented Package Structure (Phase 1 Implemented + Future Targets)
+### 2.2 Feature-Oriented Package Structure (Phase 2 Implemented + Future Targets)
 ```text
 com.azanahmed.cadreprep (namespace & applicationId locked in Phase 1)
-├── CadrePrepApplication.kt  # Initializes DefaultAppContainer
+├── CadrePrepApplication.kt  # Initializes DefaultAppContainer & non-blocking IO SeedImporter warmup
 ├── MainActivity.kt          # Edge-to-edge MainActivity + MainViewModel + CadrePrepRoot
 ├── core/
-│   ├── common/              # AppDispatchers (Phase 1); result wrappers, clock utils (future)
-│   ├── data/                # DirectorySeedData, SeedDirectoryRepository (Phase 1)
-│   ├── datastore/           # PreferencesRepository, DataStorePreferencesRepository (Phase 1)
-│   ├── designsystem/        # Theme, Color, Typography, Shapes, reusable M3 components (Phase 1)
-│   ├── di/                  # AppContainer & DefaultAppContainer manual DI (Phase 1)
-│   ├── model/               # ExamCategory, ExaminationAuthority, ExamProfileSummary, ThemeMode, DailyStudyGoal, UserPreferences (Phase 1)
-│   ├── database/            # [Phase 2] Room AppDatabase, Entities, DAOs, TypeConverters, Migrations
+│   ├── common/              # [Phase 1–2] AppDispatchers, AppClock (SystemAppClock)
+│   ├── data/                # [Phase 1–2] DirectoryRepository interface (backed by RoomCatalogRepository)
+│   ├── database/            # [Phase 2] CadrePrepDatabase v1, converters, entities, DAOs, migrations, repositories, SeedImporter
+│   ├── datastore/           # [Phase 1] PreferencesRepository, DataStorePreferencesRepository
+│   ├── designsystem/        # [Phase 1] Theme, Color, Typography, Shapes, reusable M3 components
+│   ├── di/                  # [Phase 1–2] AppContainer & DefaultAppContainer manual DI (Room + repositories + debug content flag)
+│   ├── model/               # [Phase 1–2] Taxonomy, Question, Practice, Interaction, and Preferences domain models
 │   ├── network/             # [Phase 5] Connectivity monitor, OkHttp downloader, checksum verifier
 │   └── sync/                # [Phase 5] WorkManager workers, idempotent sync orchestrator
 ├── feature/
-│   ├── onboarding/          # [Phase 1] 3-step Guest Mode onboarding + independence disclaimer
-│   ├── home/                # [Phase 1] Home Dashboard (zero-data honest states, pinned exams)
-│   ├── directory/           # [Phase 1] Directory search/filter + AuthorityDetail + ExamProfileDetail
-│   ├── placeholders/        # [Phase 1] Practice, Mocks, and Progress roadmap placeholders
-│   ├── settings/            # [Phase 1] Theme, Daily Goal, Preferred Exams, Non-Affiliation info
-│   ├── practice/            # [Phase 2] Practice setup, drill runner, immediate explanation UI
+│   ├── onboarding/          # [Phase 1–2] 3-step Guest Mode onboarding + Room-backed authority selection
+│   ├── home/                # [Phase 1–2] Home Dashboard (Continue Practice resume card, live today answered goal, honest Phase 3–4 placeholders)
+│   ├── directory/           # [Phase 1–2] Room-backed Directory search/filter + AuthorityDetail + ExamProfileDetail (with Exam-Specific Practice CTA)
+│   ├── placeholders/        # [Phase 1–2] Mocks and Progress Phase 3–4 roadmap placeholders
+│   ├── settings/            # [Phase 1–2] Theme, Daily Goal, Preferred Exams, Non-Affiliation info
+│   ├── practice/            # [Phase 2] PracticeHub, PracticeSetup, PracticeRunner, PracticeResult, Bookmarks, PracticeHistory, ReportQuestionDialog
 │   ├── mockexam/            # [Phase 3] Exam briefing, distraction-free runner, palette, scoring
 │   ├── analytics/           # [Phase 4] Charts, subject/topic breakdown, weak-topic engine
-│   ├── revision/            # [Phase 4] Mistakes ledger, bookmarks, custom retry drills
+│   ├── revision/            # [Phase 4] Mistakes ledger, custom retry drills
 │   ├── packs/               # [Phase 5] Offline exam/subject pack manager, storage usage, updates
 │   ├── account/             # [Phase 5] Google Sign-In (Credential Manager), profile, deletion
 │   └── ai/                  # [Phase 6] AI Tutor sheet, study plan assistant (Firebase.ai)
-└── navigation/              # [Phase 1] @Serializable CadrePrepRoutes, TopLevelDestination, adaptive CadrePrepAppShell
+└── navigation/              # [Phase 1–2] @Serializable CadrePrepRoutes (incl. PracticeSetup/Runner/Result/Bookmarks/History), TopLevelDestination, CadrePrepAppShell
 ```
 
 ### 2.3 Dependency Injection Strategy
@@ -78,11 +78,11 @@ com.azanahmed.cadreprep (namespace & applicationId locked in Phase 1)
 - **Escape Hatch:** Re-evaluate **Hilt** only if the DI graph exceeds ~25–30 bindings across Phase 5–7; keep `Repository` and `DataSource` interfaces clean so migrating is mechanical if ever needed.
 
 ### 2.4 Navigation & Process-Death Resilience
-- **Navigation Compose** with `@Serializable` type-safe destination objects (`HomeRoute`, `DirectoryRoute`, `ExamDetailRoute(examId)`, `PracticeRunnerRoute(...)`, `MockExamRunnerRoute(attemptId)`, etc.).
-- **Adaptive Chrome:** `NavigationBar` on `Compact` screens; `NavigationRail` on `Medium`/`Expanded` screens; chrome automatically hidden during active Mock Exam Runner and Practice Runner screens.
-- **Process Death Protection:**
-  - Active `MockExamAttempt` state (selected options, mark-for-review flags, `startedAtEpochMs`, `accumulatedActiveSeconds`, current question index) is persisted into Room on **every interaction** and periodic timer tick (every 5–10s).
-  - If the Android OS kills the app in the background, relaunching resumes seamlessly from Room using `attemptId` stored in `SavedStateHandle` / active attempt flag, never losing candidate answers or timer progress.
+- **Navigation Compose** with `@Serializable` type-safe destination objects (`HomeRoute`, `ExamsRoute`, `PracticeRoute`, `PracticeSetupRoute`, `PracticeRunnerRoute(sessionId)`, `PracticeResultRoute(sessionId)`, `BookmarksRoute`, `PracticeHistoryRoute`, etc.).
+- **Adaptive Chrome:** `NavigationBar` on `Compact` screens; `NavigationRail` on `Medium`/`Expanded` screens; chrome automatically hidden on Practice Runner/Setup/Result/Bookmarks/History and future Mock Exam Runner screens.
+- **Process Death Protection (Implemented in Phase 2 for Practice; Extended in Phase 3 for Mocks):**
+  - Active `PracticeSession` state (`orderedQuestionIds`, `currentQuestionIndex`, `accumulatedTimeMs`, `feedbackMode`, and every `PracticeAnswer` row) is written transactionally into Room on creation, every answer tap, question navigation, and `ON_PAUSE`/disposal.
+  - On relaunch after OS process death, `HomeViewModel`, `PracticeHubViewModel`, and `PracticeHistoryViewModel` surface the `IN_PROGRESS` session directly from Room and restore exact question order, prior answers, and elapsed time.
 
 ---
 

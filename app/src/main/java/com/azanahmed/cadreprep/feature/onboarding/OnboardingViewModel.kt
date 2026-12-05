@@ -6,91 +6,98 @@ import androidx.lifecycle.viewModelScope
 import com.azanahmed.cadreprep.core.data.DirectoryRepository
 import com.azanahmed.cadreprep.core.datastore.PreferencesRepository
 import com.azanahmed.cadreprep.core.model.DailyStudyGoal
+import com.azanahmed.cadreprep.core.model.ExaminationAuthority
 import com.azanahmed.cadreprep.core.model.UserExamPreference
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
 class OnboardingViewModel(
-    private val directoryRepository: DirectoryRepository,
+    directoryRepository: DirectoryRepository,
     private val preferencesRepository: PreferencesRepository,
 ) : ViewModel() {
 
-    private val authorities = directoryRepository.getAllAuthorities()
+    private val stepFlow = MutableStateFlow(0)
+    private val selectedExamIdsFlow = MutableStateFlow<Set<String>>(emptySet())
+    private val dailyTargetFlow = MutableStateFlow(DailyStudyGoal.DEFAULT_TARGET)
+    private val submittingFlow = MutableStateFlow(false)
 
-    private val _uiState = MutableStateFlow(
+    val uiState: StateFlow<OnboardingUiState> = combine(
+        directoryRepository.observeAllAuthorities(),
+        stepFlow,
+        selectedExamIdsFlow,
+        dailyTargetFlow,
+        submittingFlow,
+    ) { authorities, step, selectedIds, dailyTarget, isSubmitting ->
         OnboardingUiState(
-            step = 0,
-            availableExams = buildExamPreferences(emptySet()),
-            selectedExamIds = emptySet(),
-            dailyQuestionTarget = DailyStudyGoal.DEFAULT_TARGET,
-        ),
+            step = step,
+            availableExams = buildExamPreferences(authorities, selectedIds),
+            selectedExamIds = selectedIds,
+            dailyQuestionTarget = dailyTarget,
+            isSubmitting = isSubmitting,
+        )
+    }.stateIn(
+        scope = viewModelScope,
+        started = SharingStarted.WhileSubscribed(5_000),
+        initialValue = OnboardingUiState(),
     )
-    val uiState: StateFlow<OnboardingUiState> = _uiState.asStateFlow()
 
     fun nextStep() {
-        _uiState.update { state ->
-            if (state.step < state.totalSteps - 1) state.copy(step = state.step + 1) else state
+        stepFlow.update { current ->
+            if (current < OnboardingUiState().totalSteps - 1) current + 1 else current
         }
     }
 
     fun previousStep() {
-        _uiState.update { state ->
-            if (state.step > 0) state.copy(step = state.step - 1) else state
+        stepFlow.update { current ->
+            if (current > 0) current - 1 else current
         }
     }
 
     fun toggleExamSelection(authorityId: String) {
-        _uiState.update { state ->
-            val updatedIds = if (authorityId in state.selectedExamIds) {
-                state.selectedExamIds - authorityId
-            } else {
-                state.selectedExamIds + authorityId
-            }
-            state.copy(
-                selectedExamIds = updatedIds,
-                availableExams = buildExamPreferences(updatedIds),
-            )
+        selectedExamIdsFlow.update { selected ->
+            if (authorityId in selected) selected - authorityId else selected + authorityId
         }
     }
 
     fun selectDailyTarget(target: Int) {
-        _uiState.update { state ->
-            state.copy(dailyQuestionTarget = DailyStudyGoal.sanitize(target))
-        }
+        dailyTargetFlow.value = DailyStudyGoal.sanitize(target)
     }
 
     fun completeOnboarding(onCompleted: () -> Unit) {
-        val snapshot = _uiState.value
-        if (snapshot.isSubmitting) return
+        if (submittingFlow.value) return
         viewModelScope.launch {
-            _uiState.update { it.copy(isSubmitting = true) }
+            submittingFlow.value = true
             preferencesRepository.completeOnboarding(
-                selectedExamIds = snapshot.selectedExamIds,
-                dailyQuestionTarget = snapshot.dailyQuestionTarget,
+                selectedExamIds = selectedExamIdsFlow.value,
+                dailyQuestionTarget = dailyTargetFlow.value,
             )
-            _uiState.update { it.copy(isSubmitting = false) }
+            submittingFlow.value = false
             onCompleted()
         }
     }
 
     fun skipGoalAndComplete(onCompleted: () -> Unit) {
-        val snapshot = _uiState.value
-        if (snapshot.isSubmitting) return
+        if (submittingFlow.value) return
         viewModelScope.launch {
-            _uiState.update { it.copy(isSubmitting = true) }
+            submittingFlow.value = true
             preferencesRepository.completeOnboarding(
-                selectedExamIds = snapshot.selectedExamIds,
+                selectedExamIds = selectedExamIdsFlow.value,
                 dailyQuestionTarget = DailyStudyGoal.DEFAULT_TARGET,
             )
-            _uiState.update { it.copy(isSubmitting = false) }
+            submittingFlow.value = false
             onCompleted()
         }
     }
 
-    private fun buildExamPreferences(selectedIds: Set<String>): List<UserExamPreference> =
+    private fun buildExamPreferences(
+        authorities: List<ExaminationAuthority>,
+        selectedIds: Set<String>,
+    ): List<UserExamPreference> =
         authorities.map { authority ->
             UserExamPreference(
                 authorityId = authority.id,

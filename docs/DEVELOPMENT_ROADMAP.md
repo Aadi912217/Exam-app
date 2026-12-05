@@ -1,6 +1,6 @@
 # Phased Development Roadmap — CadrePrep
 
-**Document Status:** Phase 1 Completed (Awaiting Approval to Begin Phase 2)  
+**Document Status:** Phase 2 Completed (Awaiting Approval to Begin Phase 3)  
 **Rule:** Phases execute sequentially respecting hard technical dependencies. No premature implementation of future-phase features (e.g., monetization or AI before core offline preparation is solid).
 
 ---
@@ -8,8 +8,8 @@
 ## Roadmap Overview
 - **Phase 0:** Product definition and architecture *(Completed)*
 - **Phase 1:** Application foundation, design system and navigation *(Completed — `com.azanahmed.cadreprep`)*
-- **Phase 2:** Question bank and practice engine *(Pending Approval)*
-- **Phase 3:** Mock examination engine
+- **Phase 2:** Question bank and practice engine *(Completed — Offline Room + 5-mode Practice Engine)*
+- **Phase 3:** Mock examination engine *(Pending Approval)*
 - **Phase 4:** Performance analytics and revision
 - **Phase 5:** Firebase integration and offline synchronisation
 - **Phase 6:** AI tutoring and intelligent recommendations
@@ -45,20 +45,15 @@
 
 ---
 
-## Phase 2: Question Bank and Practice Engine
-- **Objectives:** Build the offline Room database layer, seed importer, full Practice Engine, Immediate Feedback explanations, Bookmarks, and Question Reporting queue (local).
-- **Features:**
-  - Room `AppDatabase` (`questions`, `question_options`, `question_exam_links`, `subjects`, `topics`, `exams`, `exam_configurations`, `syllabi`, `practice_sessions`, `practice_answers`, `bookmarks`, `question_reports_outbox`).
-  - Bundled verified starter pack (~100–150 sample MCQs across the 10 subjects) imported atomically via Room transaction on first run.
-  - Practice Configuration Builder (Subject, Topic, Random, Difficulty, Exam-specific modes; batch size).
-  - Practice Runner with immediate feedback, detailed answer + distractor explanations, bookmark toggle, local error-report capture, and session history.
-  - Process-death recovery for active practice sessions.
-- **Dependencies:** Phase 1 foundation, initial verified starter MCQ dataset.
-- **Deliverables:** `core/database`, `feature/practice`, starter pack asset + Room import pipeline, unit tests for practice filtering & session state.
-- **Technical Risks:** Room migration regressions or slow main-thread JSON seeding on cold start (mitigated by background IO coroutine + loading state + `exportSchema = true`).
-- **Testing Requirements:** JVM unit tests for session state & filtering; Robolectric tests for Room DAO CRUD, atomic seed import, and Practice Runner CUJ (including process-death restore).
-- **Acceptance Criteria:** Candidate can launch any of the 5 practice modes offline, answer questions, view explanations, bookmark, report, and resume an interrupted session cleanly.
-- **Explicit Exclusions:** Timed Mock Exam engine, Analytics charts, Mistake retry drills, Firebase sync, AI, Monetization.
+## Phase 2: Question Bank and Practice Engine *(Completed)*
+- **Objectives:** Build the offline Room database layer, seed importer, full 5-mode Practice Engine, Immediate Feedback vs Check-at-End modes, Bookmarks, Practice History, and local Question Reporting queue.
+- **Delivered Features:**
+  - Room `CadrePrepDatabase` v1 (`20` tables including `examination_authorities`, `authority_sources`, `exams`, `exam_focus_areas`, `subjects`, `topics`, `exam_configurations`, `syllabi`, `syllabus_entries`, `questions`, `question_options`, `question_exam_links`, `practice_sessions`, `practice_session_subject_filters`, `practice_session_questions`, `practice_answers`, `bookmarks`, `question_reports_outbox`, `seed_metadata`, `installed_content_metadata`) with `exportSchema = true` (`1.json`).
+  - Idempotent transactional `SeedImporter` loading `catalog_seed_v1.json` (6 authorities, 6 exams, 10 subjects, 60 topics) and debug-only `app/src/debug/assets/seed/dev_questions_pack_v1.json` (120 development sample MCQs strictly `UNDER_REVIEW` + `UNPUBLISHED`, hidden in release builds).
+  - Practice Hub, Practice Setup (Subject, Topic, Random Mixed, Difficulty, Exam-Specific Prep modes; batch size `10`/`20`/`30`/`50`; `All`/`Unattempted`/`Previously Attempted`; `Immediate Feedback` vs `Check at End`), Practice Runner with explanations/distractor breakdowns/process-death recovery, Practice Result with review filters, Bookmarks + Practice Bookmarked, Practice History, Local Report Dialog, and real Home Resume & Daily Goal integration.
+- **Actual Deliverables:** `core/database`, updated `core/data` & `core/di`, `feature/practice`, updated `feature/{home,directory,onboarding,settings}`, `app/schemas/.../1.json`, JVM unit + Robolectric database & end-to-end UI tests, `docs/PHASE_2_IMPLEMENTATION_REPORT.md`.
+- **Verification Results:** `gradle :app:assembleDebug :app:testDebugUnitTest` (`31/31` passing) and `gradle :app:lintDebug` (`0` errors); `mergeReleaseAssets` verified to omit `dev_questions_pack_v1.json` while `:app:packageRelease` awaits an external upload keystore.
+- **Explicit Exclusions (Preserved):** Timed Mock Exam countdown/auto-submit engine, negative marking, question palette grid, analytics charts, weak-topic diagnostics, Daily Challenge streaks, Firebase cloud sync, AI Tutor, Billing/Ads.
 
 ---
 

@@ -9,7 +9,7 @@ import com.azanahmed.cadreprep.core.model.ThemeMode
 import com.azanahmed.cadreprep.core.model.UserExamPreference
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
@@ -18,28 +18,27 @@ class SettingsViewModel(
     private val preferencesRepository: PreferencesRepository,
 ) : ViewModel() {
 
-    private val authorities = directoryRepository.getAllAuthorities()
-
-    val uiState: StateFlow<SettingsUiState> = preferencesRepository.userPreferences
-        .map { prefs ->
-            SettingsUiState(
-                themeMode = prefs.themeMode,
-                dailyQuestionTarget = prefs.dailyQuestionTarget,
-                examPreferences = authorities.map { authority ->
-                    UserExamPreference(
-                        authorityId = authority.id,
-                        displayTitle = authority.shortName,
-                        subtitle = authority.fullName,
-                        isSelected = authority.id in prefs.selectedExamIds,
-                    )
-                },
-            )
-        }
-        .stateIn(
-            scope = viewModelScope,
-            started = SharingStarted.WhileSubscribed(5_000),
-            initialValue = SettingsUiState(),
+    val uiState: StateFlow<SettingsUiState> = combine(
+        directoryRepository.observeAllAuthorities(),
+        preferencesRepository.userPreferences,
+    ) { authorities, prefs ->
+        SettingsUiState(
+            themeMode = prefs.themeMode,
+            dailyQuestionTarget = prefs.dailyQuestionTarget,
+            examPreferences = authorities.map { authority ->
+                UserExamPreference(
+                    authorityId = authority.id,
+                    displayTitle = authority.shortName,
+                    subtitle = authority.fullName,
+                    isSelected = authority.id in prefs.selectedExamIds,
+                )
+            },
         )
+    }.stateIn(
+        scope = viewModelScope,
+        started = SharingStarted.WhileSubscribed(5_000),
+        initialValue = SettingsUiState(),
+    )
 
     fun setThemeMode(themeMode: ThemeMode) {
         viewModelScope.launch {

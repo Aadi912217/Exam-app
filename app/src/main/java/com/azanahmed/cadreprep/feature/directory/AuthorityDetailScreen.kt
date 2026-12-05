@@ -45,6 +45,15 @@ import com.azanahmed.cadreprep.core.designsystem.component.SecondaryActionButton
 import com.azanahmed.cadreprep.core.designsystem.component.SectionHeader
 import kotlinx.coroutines.launch
 
+import androidx.compose.runtime.remember
+import kotlinx.coroutines.flow.map
+import com.azanahmed.cadreprep.core.designsystem.component.LoadingStateView
+
+private sealed interface AuthorityLookupState {
+    data object Loading : AuthorityLookupState
+    data class Loaded(val authority: com.azanahmed.cadreprep.core.model.ExaminationAuthority?) : AuthorityLookupState
+}
+
 @Composable
 fun AuthorityDetailScreen(
     authorityId: String,
@@ -54,8 +63,18 @@ fun AuthorityDetailScreen(
     onExamProfileClick: (String) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val authority = directoryViewModel.getAuthority(authorityId)
-    val profiles = directoryViewModel.getProfilesForAuthority(authorityId)
+    val authorityState by remember(authorityId, directoryViewModel) {
+        directoryViewModel.observeAuthority(authorityId)
+            .map<com.azanahmed.cadreprep.core.model.ExaminationAuthority?, AuthorityLookupState> {
+                AuthorityLookupState.Loaded(it)
+            }
+    }.collectAsStateWithLifecycle(initialValue = AuthorityLookupState.Loading)
+
+    val profiles by remember(authorityId, directoryViewModel) {
+        directoryViewModel.observeProfilesForAuthority(authorityId)
+    }.collectAsStateWithLifecycle(initialValue = emptyList())
+
+    val authority = (authorityState as? AuthorityLookupState.Loaded)?.authority
     val prefs by preferencesRepository.userPreferences.collectAsStateWithLifecycle(
         initialValue = com.azanahmed.cadreprep.core.model.UserPreferences(),
     )
@@ -82,7 +101,9 @@ fun AuthorityDetailScreen(
                 .padding(innerPadding),
             contentAlignment = Alignment.TopCenter,
         ) {
-            if (authority == null) {
+            if (authorityState is AuthorityLookupState.Loading) {
+                LoadingStateView(message = "Loading authority details...")
+            } else if (authority == null) {
                 EmptyStateView(
                     title = "Authority record not found",
                     message = "This directory entry is unavailable.",

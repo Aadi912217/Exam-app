@@ -1,19 +1,49 @@
 package com.azanahmed.cadreprep.core.data
 
+import com.azanahmed.cadreprep.TestAppContainer
 import com.azanahmed.cadreprep.core.model.ExamCategory
 import com.azanahmed.cadreprep.core.model.PatternVerificationStatus
+import java.io.File
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.runBlocking
+import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Rule
 import org.junit.Test
+import org.junit.rules.TemporaryFolder
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
 
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [36])
 class SeedDirectoryRepositoryTest {
 
-    private val repository = SeedDirectoryRepository()
+    @get:Rule
+    val tempFolder = TemporaryFolder()
+
+    private lateinit var container: TestAppContainer
+    private lateinit var repository: DirectoryRepository
+
+    @Before
+    fun setUp() {
+        container = TestAppContainer(
+            prefsFile = File(tempFolder.newFolder(), "catalog_prefs.preferences_pb"),
+        )
+        repository = container.directoryRepository
+    }
+
+    @After
+    fun tearDown() {
+        container.close()
+    }
 
     @Test
-    fun `all initial authorities are present with verified urls and unverified patterns`() {
+    fun `all initial authorities are present in Room with verified urls and unverified patterns`() = runBlocking {
         val authorities = repository.getAllAuthorities()
         val ids = authorities.map { it.id }.toSet()
 
@@ -34,7 +64,7 @@ class SeedDirectoryRepositoryTest {
     }
 
     @Test
-    fun `gilgit baltistan entry is explicitly classified as regional recruitment category`() {
+    fun `gilgit baltistan entry is explicitly classified as regional recruitment category`() = runBlocking {
         val gb = repository.getAuthorityById("gb_recruitment")
         assertNotNull(gb)
         assertFalse(gb!!.isOfficialCommission)
@@ -43,7 +73,7 @@ class SeedDirectoryRepositoryTest {
     }
 
     @Test
-    fun `searchAuthorities and category filtering return accurate results`() {
+    fun `searchAuthorities and category filtering return accurate results`() = runBlocking {
         val federal = repository.searchAuthorities("", ExamCategory.FEDERAL)
         assertEquals(listOf("fpsc"), federal.map { it.id })
 
@@ -58,7 +88,7 @@ class SeedDirectoryRepositoryTest {
     }
 
     @Test
-    fun `all preparation profiles keep patternVerificationStatus unverified in phase 1`() {
+    fun `all preparation profiles keep patternVerificationStatus unverified and no fake exam configs exist`() = runBlocking {
         val profiles = repository.getAllExamProfiles()
         assertEquals(6, profiles.size)
         profiles.forEach { profile ->
@@ -66,6 +96,7 @@ class SeedDirectoryRepositoryTest {
                 PatternVerificationStatus.UNVERIFIED_PENDING_OFFICIAL_SOURCE,
                 profile.patternVerificationStatus,
             )
+            assertTrue(repository.observeExamConfigurations(profile.id).first().isEmpty())
         }
     }
 }

@@ -34,6 +34,7 @@ import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.toRoute
 import com.azanahmed.cadreprep.core.di.AppContainer
+import com.azanahmed.cadreprep.core.model.PracticeMode
 import com.azanahmed.cadreprep.feature.directory.AuthorityDetailScreen
 import com.azanahmed.cadreprep.feature.directory.DirectoryScreen
 import com.azanahmed.cadreprep.feature.directory.DirectoryViewModel
@@ -43,8 +44,19 @@ import com.azanahmed.cadreprep.feature.home.HomeViewModel
 import com.azanahmed.cadreprep.feature.onboarding.OnboardingScreen
 import com.azanahmed.cadreprep.feature.onboarding.OnboardingViewModel
 import com.azanahmed.cadreprep.feature.placeholders.MocksPlaceholderScreen
-import com.azanahmed.cadreprep.feature.placeholders.PracticePlaceholderScreen
 import com.azanahmed.cadreprep.feature.placeholders.ProgressPlaceholderScreen
+import com.azanahmed.cadreprep.feature.practice.BookmarksScreen
+import com.azanahmed.cadreprep.feature.practice.BookmarksViewModel
+import com.azanahmed.cadreprep.feature.practice.PracticeHistoryScreen
+import com.azanahmed.cadreprep.feature.practice.PracticeHistoryViewModel
+import com.azanahmed.cadreprep.feature.practice.PracticeHubScreen
+import com.azanahmed.cadreprep.feature.practice.PracticeHubViewModel
+import com.azanahmed.cadreprep.feature.practice.PracticeResultScreen
+import com.azanahmed.cadreprep.feature.practice.PracticeResultViewModel
+import com.azanahmed.cadreprep.feature.practice.PracticeRunnerScreen
+import com.azanahmed.cadreprep.feature.practice.PracticeRunnerViewModel
+import com.azanahmed.cadreprep.feature.practice.PracticeSetupScreen
+import com.azanahmed.cadreprep.feature.practice.PracticeSetupViewModel
 import com.azanahmed.cadreprep.feature.settings.SettingsScreen
 import com.azanahmed.cadreprep.feature.settings.SettingsViewModel
 
@@ -64,18 +76,18 @@ fun CadrePrepAppShell(
         currentDestination?.hierarchy?.any { it.hasRoute(topLevel.route::class) } == true
     }
 
+    val startRoute: CadrePrepRoute = androidx.compose.runtime.remember {
+        if (onboardingCompleted) HomeRoute else OnboardingRoute
+    }
+
     val navigateToTopLevel: (TopLevelDestination) -> Unit = { destination ->
         navController.navigate(destination.route) {
             popUpTo(navController.graph.findStartDestination().id) {
                 saveState = true
             }
             launchSingleTop = true
-            restoreState = true
+            restoreState = destination.route != startRoute
         }
-    }
-
-    val startRoute: CadrePrepRoute = androidx.compose.runtime.remember {
-        if (onboardingCompleted) HomeRoute else OnboardingRoute
     }
 
     BoxWithConstraints(modifier = modifier.fillMaxSize()) {
@@ -202,6 +214,8 @@ private fun CadrePrepNavHost(
                 factory = HomeViewModel.provideFactory(
                     directoryRepository = appContainer.directoryRepository,
                     preferencesRepository = appContainer.preferencesRepository,
+                    practiceRepository = appContainer.practiceRepository,
+                    isDebugContentAllowed = appContainer.isDebugContentAllowed,
                 ),
             )
             HomeScreen(
@@ -211,6 +225,10 @@ private fun CadrePrepNavHost(
                     navController.navigate(AuthorityDetailRoute(authorityId))
                 },
                 onOpenSettings = { navController.navigate(SettingsRoute) },
+                onOpenPractice = { onNavigateToTopLevel(TopLevelDestination.PRACTICE) },
+                onResumeSession = { sessionId ->
+                    navController.navigate(PracticeRunnerRoute(sessionId))
+                },
             )
         }
 
@@ -263,12 +281,153 @@ private fun CadrePrepNavHost(
                 profileId = route.profileId,
                 directoryViewModel = viewModel,
                 onNavigateBack = { navController.popBackStack() },
+                onStartExamPractice = { examId ->
+                    navController.navigate(
+                        PracticeSetupRoute(
+                            modeName = PracticeMode.EXAM.name,
+                            examProfileId = examId,
+                        ),
+                    )
+                },
             )
         }
 
         composable<PracticeRoute> {
-            PracticePlaceholderScreen(
-                onOpenExamsDirectory = { onNavigateToTopLevel(TopLevelDestination.EXAMS) },
+            val viewModel: PracticeHubViewModel = viewModel(
+                factory = PracticeHubViewModel.provideFactory(
+                    directoryRepository = appContainer.directoryRepository,
+                    practiceRepository = appContainer.practiceRepository,
+                    bookmarkRepository = appContainer.bookmarkRepository,
+                    isDebugContentAllowed = appContainer.isDebugContentAllowed,
+                ),
+            )
+            PracticeHubScreen(
+                viewModel = viewModel,
+                onOpenSetup = { mode, subjectId, topicId ->
+                    navController.navigate(
+                        PracticeSetupRoute(
+                            modeName = mode.name,
+                            subjectId = subjectId,
+                            topicId = topicId,
+                        ),
+                    )
+                },
+                onResumeSession = { sessionId ->
+                    navController.navigate(PracticeRunnerRoute(sessionId))
+                },
+                onOpenBookmarks = { navController.navigate(BookmarksRoute) },
+                onOpenHistory = { navController.navigate(PracticeHistoryRoute) },
+            )
+        }
+
+        composable<PracticeSetupRoute> { backStackEntry ->
+            val route: PracticeSetupRoute = backStackEntry.toRoute()
+            val mode = runCatching { PracticeMode.valueOf(route.modeName) }
+                .getOrDefault(PracticeMode.SUBJECT)
+            val viewModel: PracticeSetupViewModel = viewModel(
+                factory = PracticeSetupViewModel.provideFactory(
+                    directoryRepository = appContainer.directoryRepository,
+                    practiceRepository = appContainer.practiceRepository,
+                    isDebugContentAllowed = appContainer.isDebugContentAllowed,
+                    initialMode = mode,
+                    initialSubjectId = route.subjectId,
+                    initialTopicId = route.topicId,
+                    initialExamProfileId = route.examProfileId,
+                ),
+            )
+            PracticeSetupScreen(
+                viewModel = viewModel,
+                onNavigateBack = { navController.popBackStack() },
+                onSessionStarted = { sessionId ->
+                    navController.navigate(PracticeRunnerRoute(sessionId)) {
+                        popUpTo<PracticeSetupRoute> { inclusive = true }
+                    }
+                },
+            )
+        }
+
+        composable<PracticeRunnerRoute> { backStackEntry ->
+            val route: PracticeRunnerRoute = backStackEntry.toRoute()
+            val viewModel: PracticeRunnerViewModel = viewModel(
+                factory = PracticeRunnerViewModel.provideFactory(
+                    sessionId = route.sessionId,
+                    practiceRepository = appContainer.practiceRepository,
+                    bookmarkRepository = appContainer.bookmarkRepository,
+                    questionReportRepository = appContainer.questionReportRepository,
+                    clock = appContainer.clock,
+                    dispatchers = appContainer.dispatchers,
+                ),
+            )
+            PracticeRunnerScreen(
+                viewModel = viewModel,
+                onNavigateToResult = { completedSessionId ->
+                    navController.navigate(PracticeResultRoute(completedSessionId)) {
+                        popUpTo<PracticeRunnerRoute> { inclusive = true }
+                    }
+                },
+                onExitForLater = { navController.popBackStack() },
+            )
+        }
+
+        composable<PracticeResultRoute> { backStackEntry ->
+            val route: PracticeResultRoute = backStackEntry.toRoute()
+            val viewModel: PracticeResultViewModel = viewModel(
+                factory = PracticeResultViewModel.provideFactory(
+                    sessionId = route.sessionId,
+                    practiceRepository = appContainer.practiceRepository,
+                    bookmarkRepository = appContainer.bookmarkRepository,
+                    questionReportRepository = appContainer.questionReportRepository,
+                ),
+            )
+            PracticeResultScreen(
+                viewModel = viewModel,
+                onNavigateBack = { navController.popBackStack() },
+                onDoneToHub = {
+                    val popped = navController.popBackStack(PracticeRoute, inclusive = false)
+                    if (!popped) {
+                        navController.navigate(PracticeRoute) {
+                            popUpTo(navController.graph.findStartDestination().id) {
+                                saveState = false
+                            }
+                            launchSingleTop = true
+                        }
+                    }
+                },
+            )
+        }
+
+        composable<BookmarksRoute> {
+            val viewModel: BookmarksViewModel = viewModel(
+                factory = BookmarksViewModel.provideFactory(
+                    directoryRepository = appContainer.directoryRepository,
+                    bookmarkRepository = appContainer.bookmarkRepository,
+                    practiceRepository = appContainer.practiceRepository,
+                ),
+            )
+            BookmarksScreen(
+                viewModel = viewModel,
+                onNavigateBack = { navController.popBackStack() },
+                onSessionStarted = { sessionId ->
+                    navController.navigate(PracticeRunnerRoute(sessionId))
+                },
+            )
+        }
+
+        composable<PracticeHistoryRoute> {
+            val viewModel: PracticeHistoryViewModel = viewModel(
+                factory = PracticeHistoryViewModel.provideFactory(
+                    practiceRepository = appContainer.practiceRepository,
+                ),
+            )
+            PracticeHistoryScreen(
+                viewModel = viewModel,
+                onNavigateBack = { navController.popBackStack() },
+                onOpenCompletedSession = { sessionId ->
+                    navController.navigate(PracticeResultRoute(sessionId))
+                },
+                onResumeSession = { sessionId ->
+                    navController.navigate(PracticeRunnerRoute(sessionId))
+                },
             )
         }
 

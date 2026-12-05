@@ -12,23 +12,12 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTextInput
-import androidx.datastore.core.handlers.ReplaceFileCorruptionHandler
-import androidx.datastore.preferences.core.PreferenceDataStoreFactory
-import androidx.datastore.preferences.core.emptyPreferences
 import androidx.test.core.app.ApplicationProvider
-import com.azanahmed.cadreprep.core.common.AppDispatchers
-import com.azanahmed.cadreprep.core.data.DirectoryRepository
-import com.azanahmed.cadreprep.core.data.SeedDirectoryRepository
-import com.azanahmed.cadreprep.core.datastore.DataStorePreferencesRepository
-import com.azanahmed.cadreprep.core.datastore.PreferencesRepository
-import com.azanahmed.cadreprep.core.di.AppContainer
 import com.azanahmed.cadreprep.core.model.ThemeMode
 import java.io.File
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
+import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -48,27 +37,17 @@ class CadrePrepAppRobolectricTest {
     @get:Rule
     val tempFolder = TemporaryFolder()
 
-    private class TestAppContainer(
-        private val prefsFile: File,
-    ) : AppContainer {
-        override val dispatchers: AppDispatchers = AppDispatchers(
-            io = Dispatchers.Unconfined,
-            default = Dispatchers.Unconfined,
-            main = Dispatchers.Main,
-        )
-        private val dataStore = PreferenceDataStoreFactory.create(
-            corruptionHandler = ReplaceFileCorruptionHandler { emptyPreferences() },
-            scope = CoroutineScope(SupervisorJob() + Dispatchers.IO),
-            produceFile = { prefsFile },
-        )
-        override val preferencesRepository: PreferencesRepository =
-            DataStorePreferencesRepository(dataStore)
-        override val directoryRepository: DirectoryRepository =
-            SeedDirectoryRepository()
+    private val createdContainers = mutableListOf<TestAppContainer>()
+
+    @After
+    fun tearDown() {
+        createdContainers.forEach { it.close() }
+        createdContainers.clear()
     }
 
     private fun createContainer(): TestAppContainer =
         TestAppContainer(File(tempFolder.newFolder(), "cadreprep_test.preferences_pb"))
+            .also { createdContainers += it }
 
     @Test
     fun `application context exposes CadrePrep brand name and package id`() {
@@ -94,6 +73,9 @@ class CadrePrepAppRobolectricTest {
         composeTestRule.waitForIdle()
 
         // Step 2: Select FPSC and GB Recruitment
+        composeTestRule.waitUntil(timeoutMillis = 5_000) {
+            composeTestRule.onAllNodesWithTag("onboarding_exam_option_fpsc").fetchSemanticsNodes().isNotEmpty()
+        }
         composeTestRule.onNodeWithTag("onboarding_exam_option_fpsc").performClick()
         composeTestRule.onNodeWithTag("onboarding_exam_option_gb_recruitment").performClick()
         composeTestRule.onNodeWithTag("onboarding_next_button").performClick()
@@ -141,11 +123,11 @@ class CadrePrepAppRobolectricTest {
         composeTestRule.onNodeWithTag("bottom_navigation_bar").assertIsDisplayed()
         composeTestRule.onNodeWithTag("nav_item_home").assertIsSelected()
 
-        // Practice placeholder -> navigate to Exams via CTA
+        // Practice Hub
         composeTestRule.onNodeWithTag("nav_item_practice").performClick()
         composeTestRule.waitForIdle()
         composeTestRule.onNodeWithTag("nav_item_practice").assertIsSelected()
-        composeTestRule.onNodeWithTag("practice_placeholder_screen").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("practice_hub_screen").assertIsDisplayed()
 
         // Mocks placeholder
         composeTestRule.onNodeWithTag("nav_item_mocks").performClick()
@@ -204,8 +186,13 @@ class CadrePrepAppRobolectricTest {
         composeTestRule.waitForIdle()
 
         // Filter by Testing Agencies -> NTS and ETEA visible
+        composeTestRule.waitUntil(timeoutMillis = 5_000) {
+            composeTestRule.onAllNodesWithTag("directory_results_list").fetchSemanticsNodes().isNotEmpty()
+        }
         composeTestRule.onNodeWithTag("category_chip_TESTING_AGENCIES").performClick()
-        composeTestRule.waitForIdle()
+        composeTestRule.waitUntil(timeoutMillis = 5_000) {
+            composeTestRule.onAllNodesWithTag("authority_card_nts").fetchSemanticsNodes().isNotEmpty()
+        }
         composeTestRule.onNodeWithTag("authority_card_nts").assertIsDisplayed()
         composeTestRule.onNodeWithTag("directory_results_list")
             .performScrollToNode(hasTestTag("authority_card_etea"))

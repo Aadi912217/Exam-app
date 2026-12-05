@@ -23,6 +23,26 @@ data class ExamProfileDetailRoute(val profileId: String) : CadrePrepRoute
 data object PracticeRoute : CadrePrepRoute
 
 @Serializable
+data class PracticeSetupRoute(
+    val modeName: String,
+    val subjectId: String? = null,
+    val topicId: String? = null,
+    val examProfileId: String? = null,
+) : CadrePrepRoute
+
+@Serializable
+data class PracticeRunnerRoute(val sessionId: String) : CadrePrepRoute
+
+@Serializable
+data class PracticeResultRoute(val sessionId: String) : CadrePrepRoute
+
+@Serializable
+data object BookmarksRoute : CadrePrepRoute
+
+@Serializable
+data object PracticeHistoryRoute : CadrePrepRoute
+
+@Serializable
 data object MocksRoute : CadrePrepRoute
 
 @Serializable

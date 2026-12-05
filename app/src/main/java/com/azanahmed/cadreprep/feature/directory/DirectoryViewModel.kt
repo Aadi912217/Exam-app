@@ -8,6 +8,7 @@ import com.azanahmed.cadreprep.core.datastore.PreferencesRepository
 import com.azanahmed.cadreprep.core.model.ExamCategory
 import com.azanahmed.cadreprep.core.model.ExamProfileSummary
 import com.azanahmed.cadreprep.core.model.ExaminationAuthority
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -23,14 +24,30 @@ class DirectoryViewModel(
     private val selectedCategory = MutableStateFlow<ExamCategory?>(null)
 
     val uiState: StateFlow<DirectoryUiState> = combine(
+        directoryRepository.observeAllAuthorities(),
+        directoryRepository.observeAllExamProfiles(),
         searchQuery,
         selectedCategory,
         preferencesRepository.userPreferences,
-    ) { query, category, prefs ->
-        val filteredAuthorities = directoryRepository.searchAuthorities(query, category)
-        val filteredAuthorityIds = filteredAuthorities.map { it.id }.toSet()
+    ) { allAuthorities, allProfiles, query, category, prefs ->
         val trimmed = query.trim()
-        val allProfiles = directoryRepository.getAllExamProfiles()
+        val byCategory = if (category == null) {
+            allAuthorities
+        } else {
+            allAuthorities.filter { it.category == category }
+        }
+        val filteredAuthorities = if (trimmed.isEmpty()) {
+            byCategory
+        } else {
+            byCategory.filter { authority ->
+                authority.shortName.contains(trimmed, ignoreCase = true) ||
+                    authority.fullName.contains(trimmed, ignoreCase = true) ||
+                    authority.classificationLabel.contains(trimmed, ignoreCase = true) ||
+                    authority.summary.contains(trimmed, ignoreCase = true) ||
+                    authority.category.displayName.contains(trimmed, ignoreCase = true)
+            }
+        }
+        val filteredAuthorityIds = filteredAuthorities.map { it.id }.toSet()
         val filteredProfiles = allProfiles.filter { profile ->
             val matchesCategory = category == null || profile.authorityId in filteredAuthorityIds
             val matchesQuery = trimmed.isEmpty() ||
@@ -42,6 +59,7 @@ class DirectoryViewModel(
         }
 
         DirectoryUiState(
+            isLoading = false,
             searchQuery = query,
             selectedCategory = category,
             authorities = filteredAuthorities,
@@ -51,10 +69,7 @@ class DirectoryViewModel(
     }.stateIn(
         scope = viewModelScope,
         started = SharingStarted.WhileSubscribed(5_000),
-        initialValue = DirectoryUiState(
-            authorities = directoryRepository.getAllAuthorities(),
-            preparationProfiles = directoryRepository.getAllExamProfiles(),
-        ),
+        initialValue = DirectoryUiState(isLoading = true),
     )
 
     fun onSearchQueryChange(query: String) {
@@ -70,14 +85,14 @@ class DirectoryViewModel(
         selectedCategory.value = null
     }
 
-    fun getAuthority(authorityId: String): ExaminationAuthority? =
-        directoryRepository.getAuthorityById(authorityId)
+    fun observeAuthority(authorityId: String): Flow<ExaminationAuthority?> =
+        directoryRepository.observeAuthorityById(authorityId)
 
-    fun getProfilesForAuthority(authorityId: String): List<ExamProfileSummary> =
-        directoryRepository.getExamProfilesForAuthority(authorityId)
+    fun observeProfilesForAuthority(authorityId: String): Flow<List<ExamProfileSummary>> =
+        directoryRepository.observeExamProfilesForAuthority(authorityId)
 
-    fun getExamProfile(profileId: String): ExamProfileSummary? =
-        directoryRepository.getExamProfileById(profileId)
+    fun observeExamProfile(profileId: String): Flow<ExamProfileSummary?> =
+        directoryRepository.observeExamProfileById(profileId)
 
     companion object {
         fun provideFactory(

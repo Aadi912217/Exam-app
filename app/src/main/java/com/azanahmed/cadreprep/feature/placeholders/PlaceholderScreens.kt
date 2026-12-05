@@ -10,7 +10,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.Assignment
-import androidx.compose.material.icons.automirrored.outlined.MenuBook
 import androidx.compose.material.icons.outlined.Analytics
 import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material3.Icon
@@ -29,25 +28,6 @@ import com.azanahmed.cadreprep.core.designsystem.component.CadrePrepTopBar
 import com.azanahmed.cadreprep.core.designsystem.component.DisclaimerBanner
 import com.azanahmed.cadreprep.core.designsystem.component.EmptyStateView
 import com.azanahmed.cadreprep.core.designsystem.component.SecondaryActionButton
-
-@Composable
-fun PracticePlaceholderScreen(
-    onOpenExamsDirectory: () -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    FeaturePlaceholderScaffold(
-        title = "Practice",
-        subtitle = "Subject & topic drills",
-        emptyTitle = "Subject & Topic Practice Is Being Prepared",
-        emptyMessage = "Subject-wise, topic-wise, difficulty-based, and exam-specific MCQ practice with detailed explanations is planned for Phase 2. Explore the Examination Directory in the meantime.",
-        icon = Icons.AutoMirrored.Outlined.MenuBook,
-        ctaLabel = "Explore Examination Directory",
-        ctaTestTag = "placeholder_practice_to_exams_button",
-        screenTestTag = "practice_placeholder_screen",
-        onPrimaryAction = onOpenExamsDirectory,
-        modifier = modifier,
-    )
-}
 
 @Composable
 fun MocksPlaceholderScreen(

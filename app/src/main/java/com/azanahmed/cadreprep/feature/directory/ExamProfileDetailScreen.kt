@@ -34,6 +34,20 @@ import com.azanahmed.cadreprep.core.designsystem.component.EmptyStateView
 import com.azanahmed.cadreprep.core.designsystem.component.SecondaryActionButton
 import com.azanahmed.cadreprep.core.designsystem.component.SectionHeader
 
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.azanahmed.cadreprep.core.designsystem.component.LoadingStateView
+import com.azanahmed.cadreprep.core.designsystem.component.PrimaryActionButton
+import com.azanahmed.cadreprep.core.model.ExamProfileSummary
+import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.map
+
+private sealed interface ExamProfileLookupState {
+    data object Loading : ExamProfileLookupState
+    data class Loaded(val profile: ExamProfileSummary?) : ExamProfileLookupState
+}
+
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun ExamProfileDetailScreen(
@@ -41,9 +55,17 @@ fun ExamProfileDetailScreen(
     directoryViewModel: DirectoryViewModel,
     onNavigateBack: () -> Unit,
     modifier: Modifier = Modifier,
+    onStartExamPractice: ((String) -> Unit)? = null,
 ) {
-    val profile = directoryViewModel.getExamProfile(profileId)
-    val authority = profile?.let { directoryViewModel.getAuthority(it.authorityId) }
+    val profileState by remember(profileId, directoryViewModel) {
+        directoryViewModel.observeExamProfile(profileId)
+            .map<ExamProfileSummary?, ExamProfileLookupState> { ExamProfileLookupState.Loaded(it) }
+    }.collectAsStateWithLifecycle(initialValue = ExamProfileLookupState.Loading)
+
+    val profile = (profileState as? ExamProfileLookupState.Loaded)?.profile
+    val authority by remember(profile?.authorityId, directoryViewModel) {
+        profile?.authorityId?.let { directoryViewModel.observeAuthority(it) } ?: flowOf(null)
+    }.collectAsStateWithLifecycle(initialValue = null)
     val uriHandler = LocalUriHandler.current
 
     Scaffold(
@@ -65,7 +87,9 @@ fun ExamProfileDetailScreen(
                 .padding(innerPadding),
             contentAlignment = Alignment.TopCenter,
         ) {
-            if (profile == null) {
+            if (profileState is ExamProfileLookupState.Loading) {
+                LoadingStateView(message = "Loading preparation profile...")
+            } else if (profile == null) {
                 EmptyStateView(
                     title = "Preparation profile not found",
                     message = "This category is currently unavailable.",
@@ -120,6 +144,13 @@ fun ExamProfileDetailScreen(
                                     style = MaterialTheme.typography.bodyLarge,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 )
+                                if (onStartExamPractice != null) {
+                                    PrimaryActionButton(
+                                        text = "Start Exam-Specific Practice",
+                                        onClick = { onStartExamPractice(profile.id) },
+                                        testTag = "exam_profile_start_practice_button",
+                                    )
+                                }
                             }
                         }
                     }
@@ -127,7 +158,7 @@ fun ExamProfileDetailScreen(
                     item {
                         SectionHeader(
                             title = "Preparation Focus Areas",
-                            subtitle = "Foundational study areas covered in upcoming Phase 2–3 packs",
+                            subtitle = "Foundational study areas mapped for general preparation practice",
                         )
                     }
                     item {

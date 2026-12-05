@@ -1,65 +1,47 @@
 package com.azanahmed.cadreprep.core.data
 
 import com.azanahmed.cadreprep.core.model.ExamCategory
+import com.azanahmed.cadreprep.core.model.ExamConfiguration
 import com.azanahmed.cadreprep.core.model.ExamProfileSummary
 import com.azanahmed.cadreprep.core.model.ExaminationAuthority
+import com.azanahmed.cadreprep.core.model.Subject
+import com.azanahmed.cadreprep.core.model.Topic
+import kotlinx.coroutines.flow.Flow
 
 interface DirectoryRepository {
-    fun getAllAuthorities(): List<ExaminationAuthority>
+    fun observeAllAuthorities(): Flow<List<ExaminationAuthority>>
 
-    fun getAuthoritiesByCategory(category: ExamCategory?): List<ExaminationAuthority>
+    fun observeAuthoritiesByCategory(category: ExamCategory?): Flow<List<ExaminationAuthority>>
 
-    fun searchAuthorities(query: String, category: ExamCategory?): List<ExaminationAuthority>
+    fun observeAuthorityById(authorityId: String): Flow<ExaminationAuthority?>
 
-    fun getAuthorityById(authorityId: String): ExaminationAuthority?
+    fun observeAllExamProfiles(): Flow<List<ExamProfileSummary>>
 
-    fun getExamProfilesForAuthority(authorityId: String): List<ExamProfileSummary>
+    fun observeExamProfilesForAuthority(authorityId: String): Flow<List<ExamProfileSummary>>
 
-    fun getExamProfileById(profileId: String): ExamProfileSummary?
+    fun observeExamProfileById(profileId: String): Flow<ExamProfileSummary?>
 
-    fun getAllExamProfiles(): List<ExamProfileSummary>
+    fun observeSubjects(): Flow<List<Subject>>
 
-    fun getCoreSubjects(): List<String>
-}
+    fun observeTopicsForSubject(subjectId: String): Flow<List<Topic>>
 
-class SeedDirectoryRepository : DirectoryRepository {
-    override fun getAllAuthorities(): List<ExaminationAuthority> = DirectorySeedData.authorities
+    fun observeAllTopics(): Flow<List<Topic>>
 
-    override fun getAuthoritiesByCategory(category: ExamCategory?): List<ExaminationAuthority> =
-        if (category == null) {
-            DirectorySeedData.authorities
-        } else {
-            DirectorySeedData.authorities.filter { it.category == category }
-        }
+    fun observeExamConfigurations(examId: String): Flow<List<ExamConfiguration>>
 
-    override fun searchAuthorities(
-        query: String,
-        category: ExamCategory?,
-    ): List<ExaminationAuthority> {
-        val trimmed = query.trim()
-        return getAuthoritiesByCategory(category).filter { authority ->
-            if (trimmed.isEmpty()) {
-                true
-            } else {
-                authority.shortName.contains(trimmed, ignoreCase = true) ||
-                    authority.fullName.contains(trimmed, ignoreCase = true) ||
-                    authority.classificationLabel.contains(trimmed, ignoreCase = true) ||
-                    authority.summary.contains(trimmed, ignoreCase = true) ||
-                    authority.category.displayName.contains(trimmed, ignoreCase = true)
-            }
-        }
-    }
+    suspend fun getAllAuthorities(): List<ExaminationAuthority>
 
-    override fun getAuthorityById(authorityId: String): ExaminationAuthority? =
-        DirectorySeedData.authorities.firstOrNull { it.id == authorityId }
+    suspend fun searchAuthorities(query: String, category: ExamCategory?): List<ExaminationAuthority>
 
-    override fun getExamProfilesForAuthority(authorityId: String): List<ExamProfileSummary> =
-        DirectorySeedData.examProfiles.filter { it.authorityId == authorityId }
+    suspend fun getAuthorityById(authorityId: String): ExaminationAuthority?
 
-    override fun getExamProfileById(profileId: String): ExamProfileSummary? =
-        DirectorySeedData.examProfiles.firstOrNull { it.id == profileId }
+    suspend fun getExamProfilesForAuthority(authorityId: String): List<ExamProfileSummary>
 
-    override fun getAllExamProfiles(): List<ExamProfileSummary> = DirectorySeedData.examProfiles
+    suspend fun getExamProfileById(profileId: String): ExamProfileSummary?
 
-    override fun getCoreSubjects(): List<String> = DirectorySeedData.coreSubjectNames
+    suspend fun getAllExamProfiles(): List<ExamProfileSummary>
+
+    suspend fun getSubjects(): List<Subject>
+
+    suspend fun getTopics(): List<Topic>
 }

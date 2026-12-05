@@ -1,6 +1,6 @@
-# Database Design Specification — Project Exam
+# Database Design Specification — CadrePrep
 
-**Document Status:** Phase 0 Baseline (Pending Stakeholder Approval)  
+**Document Status:** Phase 2 Live Room v1 Schema (`CadrePrepDatabase`, 20 Tables, `1.json` Exported); Firestore Cloud Layer Scheduled for Phase 5  
 **Scope:** Local Room SQLite Schema (Offline Source of Truth), Cloud Firestore Schema (Named Database `R.string.firestore_database_id`), DataStore Preferences, and Sync Ownership
 
 ---
@@ -8,15 +8,15 @@
 ## 1. Architectural Principles
 
 1. **Dual-Layer Design (Room + Firestore):**
-   - **Room (SQLite)** stores full offline question banks, exam/syllabus catalogs, active session checkpoints, attempt histories, mistake ledgers, bookmarks, and a durable sync outbox (`pending_sync_ops`).
-   - **Cloud Firestore** stores user account/sync state under `/users/{userId}/...`, lightweight published catalog/pack metadata, daily challenges, and candidate-submitted `questionReports`.
+   - **Room (SQLite) — Implemented in Phase 2 (`CadrePrepDatabase` v1, 20 tables):** Stores full offline catalog taxonomy (`examination_authorities`, `authority_sources`, `exams`, `exam_focus_areas`, `subjects`, `topics`, `exam_configurations`, `syllabi`, `syllabus_entries`), normalized question bank (`questions`, `question_options`, `question_exam_links`), practice state & answers (`practice_sessions`, `practice_session_subject_filters`, `practice_session_questions`, `practice_answers`), candidate interactions (`bookmarks`, `question_reports_outbox`), and seed/pack audit metadata (`seed_metadata`, `installed_content_metadata`), exported cleanly to `app/schemas/com.azanahmed.cadreprep.core.database.CadrePrepDatabase/1.json`.
+   - **Cloud Firestore (Phase 5 Target):** Stores user account/sync state under `/users/{userId}/...`, lightweight published catalog/pack metadata, daily challenges, and candidate-submitted `questionReports`.
    - **Why `questions` are NOT fetched 1-by-1 from Firestore by mobile clients:** Storing 800–20,000 MCQs as individual Firestore reads per user install would multiply read billing linearly. Instead, `questions` live in Firestore/Admin CMS as the **authoring/publishing source of truth**, are compiled into versioned `.json.gz` `contentPacks`, and are imported atomically into Room on the client.
 2. **Firestore Type-Safety & Rules Parity Conventions:**
    - All Firestore writes use `FieldValue.serverTimestamp()` for server audit timestamps (`createdAt`, `updatedAt`) alongside `clientUpdatedAtEpochMs` for offline conflict resolution.
    - Avoid `is`-prefixed Kotlin `Boolean` properties in Firestore DTOs (use `deleted`, `completed`, `active`, `verified`, or explicit `@get:PropertyName` + `@PropertyName` annotations).
    - Every Firestore DTO uses `@Keep`, `@IgnoreExtraProperties`, `@DocumentId val id: String = ""`, and default values on all constructor parameters.
    - Strip `null` optional keys before writing maps; never write `"id"` into document payloads if using `@DocumentId`.
-3. **Extensible Taxonomy:** Subjects and topics use normalized string IDs (`subjectId`, `topicId`) and a join table (`question_exam_links` in Room) rather than rigid columns, enabling new subjects (e.g., Pedagogy, Law, Urdu) or new exam authorities (CSS/PMS) without destructive migrations.
+3. **Extensible Taxonomy & Duplicate Guard:** Subjects and topics use normalized string IDs (`subjectId`, `topicId`) and a join table (`question_exam_links` in Room) rather than rigid columns, enabling new subjects or authorities without destructive migrations, while `questions.normalized_stem_hash` enforces a unique index preventing duplicate question stems.
 
 ---
 

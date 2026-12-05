@@ -1,6 +1,6 @@
-# Content Strategy & Quality Governance — Project Exam
+# Content Strategy & Quality Governance — CadrePrep
 
-**Document Status:** Phase 0 Baseline (Pending Stakeholder Approval)  
+**Document Status:** Phase 2 Implemented (`catalog_seed_v1.json` + Debug-Only `dev_questions_pack_v1.json`)  
 **Initial Beta Planning Target:** ~800 carefully reviewed MCQs + complete mock examination blueprints across initial examination categories (quality-gated; never filled with unverified or AI-auto-published content).
 
 ---
@@ -31,6 +31,13 @@ The taxonomy uses immutable `subjectId` and `topicId` keys so future subjects (e
 | 8 | `everyday_science` | Everyday Science | Human Biology, Physics Laws & Units, Chemistry Basics, Space & Solar System, Environment & Vitamins | Use SI units and peer-reviewed scientific consensus |
 | 9 | `analytical_reasoning` | Analytical Reasoning | Deductive Puzzles, Syllogisms, Number/Letter Series, Coding-Decoding, Blood Relations, Direction Sense | Include step-by-step elimination logic in explanation |
 | 10 | `current_affairs` | Current Affairs | Pakistan National Developments, Foreign Policy & Treaties, Budget/Economic Indicators, International Summits, Sports & Science | **Mandatory `effectiveDate`, `publishedAt`, `reviewDueAt` timestamps** |
+
+### 2.1 Phase 2 Bundled Seeds & Debug Sample Isolation
+- **Production Catalog Seed (`app/src/main/assets/seed/catalog_seed_v1.json`):** Bundled in both `debug` and `release` builds. Seeds all `6` examination authorities, `6` exam profiles (`patternVerificationStatus = UNVERIFIED_PHASE_1` / `syllabusVerificationStatus = UNVERIFIED_PHASE_1`), `10` subjects, and `60` topics (`6` topics per subject) atomically on first launch without touching user data.
+- **Development Sample Question Pack (`app/src/debug/assets/seed/dev_questions_pack_v1.json`):** Contains `120` original sample MCQs (`12` per subject, `2` per topic across `Easy`/`Medium`/`Hard`, linked across exam profiles with distractor rationales and `effectiveDateEpochMs`/`publishedAtEpochMs`/`reviewDueAtEpochMs` on Current Affairs).
+  - **Mandatory Status Lock:** Every sample question is marked `verificationStatus = UNDER_REVIEW` and `publicationStatus = UNPUBLISHED` (never `VERIFIED` or `PUBLISHED` until independent human SME review).
+  - **Release Isolation:** Placed strictly under `app/src/debug/assets/seed/` so Android Gradle excludes it from `release` APKs (`mergeReleaseAssets`), paired with `SeedImporter` and `RoomQuestionRepository` enforcement rejecting or hiding non-`VERIFIED`/`PUBLISHED` questions whenever `isDebugContentAllowed == false`.
+  - **UI Disclosure:** Debug screens prominently display *"Development sample content — pending independent editorial review."* whenever sample MCQs are active; release builds with zero `VERIFIED + PUBLISHED` questions display an honest editorial-pending empty state.
 
 ---
 

@@ -5,6 +5,7 @@ import com.azanahmed.cadreprep.core.model.ExamProfileSummary
 import com.azanahmed.cadreprep.core.model.ExaminationAuthority
 
 data class DirectoryUiState(
+    val isLoading: Boolean = true,
     val searchQuery: String = "",
     val selectedCategory: ExamCategory? = null,
     val authorities: List<ExaminationAuthority> = emptyList(),

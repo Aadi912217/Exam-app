@@ -129,7 +129,13 @@ fun DirectoryScreen(
                     contentPadding = PaddingValues(16.dp),
                     verticalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
-                    if (uiState.authorities.isEmpty() && uiState.preparationProfiles.isEmpty()) {
+                    if (uiState.isLoading) {
+                        item {
+                            com.azanahmed.cadreprep.core.designsystem.component.LoadingStateView(
+                                message = "Loading examination directory...",
+                            )
+                        }
+                    } else if (uiState.authorities.isEmpty() && uiState.preparationProfiles.isEmpty()) {
                         item {
                             EmptyStateView(
                                 title = "No matching examinations found",

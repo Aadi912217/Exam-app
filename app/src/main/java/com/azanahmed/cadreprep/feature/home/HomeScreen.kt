@@ -18,6 +18,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.AutoStories
 import androidx.compose.material.icons.outlined.CalendarToday
+import androidx.compose.material.icons.outlined.PlayArrow
 import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -48,6 +49,7 @@ import com.azanahmed.cadreprep.core.designsystem.component.PrimaryActionButton
 import com.azanahmed.cadreprep.core.designsystem.component.ProgressIndicatorCard
 import com.azanahmed.cadreprep.core.designsystem.component.SecondaryActionButton
 import com.azanahmed.cadreprep.core.designsystem.component.SectionHeader
+import com.azanahmed.cadreprep.feature.practice.formatDurationMs
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -56,6 +58,8 @@ fun HomeScreen(
     onOpenExamsDirectory: () -> Unit,
     onOpenAuthority: (String) -> Unit,
     onOpenSettings: () -> Unit,
+    onOpenPractice: () -> Unit,
+    onResumeSession: (String) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
@@ -129,9 +133,52 @@ fun HomeScreen(
                                         color = MaterialTheme.colorScheme.onPrimary,
                                     )
                                     Text(
-                                        text = "Guest preparation workspace • Ready to explore exam pathways",
+                                        text = "Guest preparation workspace • Offline MCQ Practice active",
                                         style = MaterialTheme.typography.bodySmall,
                                         color = MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.85f),
+                                    )
+                                }
+                            }
+                        }
+                    }
+
+                    // Active session Resume card when IN_PROGRESS session exists
+                    uiState.inProgressSession?.let { activeSession ->
+                        item {
+                            Card(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .testTag("home_resume_practice_card"),
+                                shape = MaterialTheme.shapes.large,
+                                colors = CardDefaults.cardColors(
+                                    containerColor = MaterialTheme.colorScheme.primaryContainer,
+                                ),
+                                border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary),
+                            ) {
+                                Column(
+                                    modifier = Modifier.padding(18.dp),
+                                    verticalArrangement = Arrangement.spacedBy(10.dp),
+                                ) {
+                                    Text(
+                                        text = "Continue Practice",
+                                        style = MaterialTheme.typography.labelLarge,
+                                        color = MaterialTheme.colorScheme.onPrimaryContainer,
+                                    )
+                                    Text(
+                                        text = activeSession.title,
+                                        style = MaterialTheme.typography.titleLarge,
+                                        color = MaterialTheme.colorScheme.onPrimaryContainer,
+                                    )
+                                    Text(
+                                        text = "Question ${activeSession.currentQuestionIndex + 1} of ${activeSession.totalQuestions} • ${activeSession.answeredCount} answered • ${formatDurationMs(activeSession.accumulatedTimeMs)}",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onPrimaryContainer,
+                                    )
+                                    PrimaryActionButton(
+                                        text = "Resume Practice",
+                                        leadingIcon = Icons.Outlined.PlayArrow,
+                                        onClick = { onResumeSession(activeSession.sessionId) },
+                                        testTag = "home_resume_practice_button",
                                     )
                                 }
                             }
@@ -187,17 +234,23 @@ fun HomeScreen(
                         }
                     }
 
-                    // 4. Daily study goal card (honest zero-data state)
+                    // 4. Daily study goal card (real local today practice answer count)
                     item {
                         DailyGoalCard(
                             dailyTargetQuestions = uiState.dailyQuestionTarget,
-                            completedTodayQuestions = 0,
-                            statusMessage = "Target saved locally. Daily question tracking activates when the Practice Engine launches in Phase 2.",
+                            completedTodayQuestions = uiState.todayAnsweredCount,
+                            statusMessage = if (uiState.todayAnsweredCount == 0) {
+                                "No practice answers recorded today yet. Start a session in the Practice Engine."
+                            } else if (uiState.todayAnsweredCount >= uiState.dailyQuestionTarget) {
+                                "Daily goal reached (${uiState.todayAnsweredCount} questions practiced today)."
+                            } else {
+                                "${uiState.dailyQuestionTarget - uiState.todayAnsweredCount} more question(s) to reach today's target."
+                            },
                             onEditGoalClick = onOpenSettings,
                         )
                     }
 
-                    // 5. Continue Preparation card
+                    // 5. Practice & Preparation card
                     item {
                         Card(
                             modifier = Modifier
@@ -214,34 +267,50 @@ fun HomeScreen(
                                 verticalArrangement = Arrangement.spacedBy(10.dp),
                             ) {
                                 Text(
-                                    text = "Continue Preparation",
+                                    text = "Practice & Preparation",
                                     style = MaterialTheme.typography.labelLarge,
                                     color = MaterialTheme.colorScheme.secondary,
                                 )
                                 Text(
-                                    text = "Your preparation journey starts here.",
+                                    text = "Drill by Subject, Topic, Difficulty, or Exam.",
                                     style = MaterialTheme.typography.titleLarge,
                                     color = MaterialTheme.colorScheme.onSurface,
                                 )
                                 Text(
-                                    text = "Review examination authorities, verify official reference links, and explore upcoming subject areas in the Examination Directory.",
+                                    text = if (uiState.isDebugContentAllowed && uiState.availableQuestionCount > 0) {
+                                        "${uiState.availableQuestionCount} development sample MCQs available offline with explanations and bookmarking."
+                                    } else if (uiState.availableQuestionCount > 0) {
+                                        "${uiState.availableQuestionCount} verified MCQs available offline."
+                                    } else {
+                                        "Browse subjects, topics, and examination pathways while verified question packs are finalized."
+                                    },
                                     style = MaterialTheme.typography.bodyMedium,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 )
                                 PrimaryActionButton(
+                                    text = "Start Practice",
+                                    leadingIcon = Icons.Outlined.PlayArrow,
+                                    onClick = onOpenPractice,
+                                    testTag = "home_start_practice_button",
+                                )
+                                SecondaryActionButton(
                                     text = "Open Examination Directory",
                                     onClick = onOpenExamsDirectory,
+                                    modifier = Modifier.fillMaxWidth(),
                                     testTag = "home_open_directory_button",
                                 )
                             }
                         }
                     }
 
-                    // 6. Recommended Practice section (zero fake mastery claims)
+                    // 6. Core Subjects
                     item {
                         SectionHeader(
-                            title = "Core Subject Roadmap",
-                            subtitle = "Initial 10 preparation subjects planned for upcoming Practice & Mock phases",
+                            title = "Core Subjects",
+                            subtitle = "${uiState.coreSubjects.size} structured subject taxonomies",
+                            actionLabel = "Practice",
+                            actionTestTag = "home_subjects_practice_action",
+                            onActionClick = onOpenPractice,
                         )
                     }
                     item {
@@ -276,7 +345,11 @@ fun HomeScreen(
                                     }
                                 }
                                 Text(
-                                    text = "Subject and topic drills will unlock in Phase 2 after verified MCQ bank integration.",
+                                    text = if (uiState.isDebugContentAllowed && uiState.availableQuestionCount > 0) {
+                                        "Development sample content — pending independent editorial review."
+                                    } else {
+                                        "Verified production question packs will populate subjects once editorial review completes."
+                                    },
                                     style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 )
@@ -359,12 +432,16 @@ fun HomeScreen(
                         }
                     }
 
-                    // 9. Progress overview placeholder (honest zero-data)
+                    // 9. Progress overview placeholder (honest zero-analytics notice until Phase 4)
                     item {
                         ProgressIndicatorCard(
                             title = "Progress Overview",
-                            metricSummary = "0 attempted",
-                            description = "No practice or mock sessions recorded yet. Accuracy and topic analytics will appear once Phase 2–4 engines are active.",
+                            metricSummary = if (uiState.todayAnsweredCount > 0) {
+                                "${uiState.todayAnsweredCount} today"
+                            } else {
+                                "0 attempted"
+                            },
+                            description = "Cross-session analytics charts and weak-topic diagnostics will arrive in Phase 4.",
                             progressFraction = 0f,
                             testTag = "home_progress_placeholder_card",
                         )
