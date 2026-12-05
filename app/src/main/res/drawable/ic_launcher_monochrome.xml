@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- Left and right open book pages -->
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M28,36 L50,40 L50,70 L28,66 Z" />
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M80,36 L58,40 L58,70 L80,66 Z" />
+    <!-- Upward progression chevron -->
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M54,28 L66,40 L62,44 L54,36 L46,44 L42,40 Z" />
+</vector>

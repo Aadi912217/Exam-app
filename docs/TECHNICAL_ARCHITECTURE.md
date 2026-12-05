@@ -1,7 +1,8 @@
-# Technical Architecture Document — Project Exam
+# Technical Architecture Document — CadrePrep
 
-**Document Status:** Phase 0 Baseline (Pending Stakeholder Approval)  
-**Target Stack:** Kotlin, Jetpack Compose, Material 3, Room, DataStore, WorkManager, Firebase (Auth, Firestore, App Check, AI Logic)
+**Document Status:** Phase 1 Implemented (`com.azanahmed.cadreprep`); Phases 2–7 Target Architecture  
+**Current Phase 1 Stack:** Kotlin `2.4.21`, Jetpack Compose, Material 3, DataStore Preferences `1.1.7`, Navigation Compose `2.8.9`, `kotlinx-serialization-json` `1.13.0`  
+**Full Target Stack (Phases 2–7):** Adds Room, WorkManager, Firebase (Auth, Firestore, App Check, AI Logic)
 
 ---
 
@@ -13,7 +14,7 @@ All architectural decisions align strictly with the verified project configurati
 - **SDK Levels:** `minSdk = 24`, `targetSdk = 36`, `compileSdk = 36.1`.
 - **UI & Navigation:** Compose BOM `2024.09.00`, Material 3, Material Icons Extended, Navigation Compose `2.8.9`, Activity Compose `1.10.1`, Lifecycle Compose `2.8.7`.
 - **Local Persistence:** Room `2.7.0` (`room-runtime`, `room-ktx`, `room-compiler` via KSP), DataStore Preferences `1.1.7`.
-- **Networking & Serialization:** Retrofit `2.12.0`, OkHttp `4.10.0`, Moshi `1.15.2` (plus `kotlinx-serialization` to be added in Phase 1 for Navigation Compose type-safe routes and JSON pack parsing via `dependency-advisor`).
+- **Networking & Serialization:** `kotlinx-serialization-json` `1.13.0` (added and enabled in Phase 1 for Navigation Compose type-safe `@Serializable` routes); Retrofit `2.12.0`, OkHttp `4.10.0`, Moshi `1.15.2` reserved in `libs.versions.toml` and commented out in `app/build.gradle.kts` until Phase 5+.
 - **Async:** Kotlin Coroutines `1.10.2` (`coroutines-core`, `coroutines-android`, `coroutines-test`).
 - **Firebase & Identity:** Firebase BoM `35.1.0` (`firebase-firestore`, `firebase-auth`, `firebase-ai`, `firebase-appcheck-recaptcha`, `firebase-appcheck-debug`), Jetpack Credential Manager `1.5.0`, Google Identity (`googleid` `1.1.1`).
 - **Testing:** JUnit `4.13.2`, Robolectric `4.16.1`, Compose UI Test, Coroutines Test.
@@ -41,28 +42,35 @@ The app follows a pragmatic 3-layer **MVVM + Repository** architecture optimized
    - **Local Data Sources:** Room DAOs + `AppDatabase`, DataStore Preferences, internal app file staging directory for pack decompression/verification.
    - **Remote Data Sources (Phase 5+):** `FirestoreDataSource`, `ContentPackDownloader` (OkHttp streaming / Firebase Storage / CDN), `AiTutorDataSource` (`Firebase.ai` in Phase 6).
 
-### 2.2 Feature-Oriented Package Structure
+### 2.2 Feature-Oriented Package Structure (Phase 1 Implemented + Future Targets)
 ```text
-com.example (namespace preserved; unique applicationId set in Phase 1)
+com.azanahmed.cadreprep (namespace & applicationId locked in Phase 1)
+├── CadrePrepApplication.kt  # Initializes DefaultAppContainer
+├── MainActivity.kt          # Edge-to-edge MainActivity + MainViewModel + CadrePrepRoot
 ├── core/
-│   ├── common/          # Result wrappers, dispatchers, clock/date (PKT/UTC) utilities
-│   ├── designsystem/    # Theme, Color, Typography, Shapes, reusable M3 components
-│   ├── database/        # Room AppDatabase, Entities, DAOs, TypeConverters, Migrations
-│   ├── datastore/       # UserPreferencesRepository (DataStore)
-│   ├── model/           # Pure domain models (Exam, Question, MockAttempt, Analytics)
-│   ├── network/         # Connectivity monitor, OkHttp downloader, checksum verifier
-│   └── sync/            # WorkManager workers, idempotent sync orchestrator
+│   ├── common/              # AppDispatchers (Phase 1); result wrappers, clock utils (future)
+│   ├── data/                # DirectorySeedData, SeedDirectoryRepository (Phase 1)
+│   ├── datastore/           # PreferencesRepository, DataStorePreferencesRepository (Phase 1)
+│   ├── designsystem/        # Theme, Color, Typography, Shapes, reusable M3 components (Phase 1)
+│   ├── di/                  # AppContainer & DefaultAppContainer manual DI (Phase 1)
+│   ├── model/               # ExamCategory, ExaminationAuthority, ExamProfileSummary, ThemeMode, DailyStudyGoal, UserPreferences (Phase 1)
+│   ├── database/            # [Phase 2] Room AppDatabase, Entities, DAOs, TypeConverters, Migrations
+│   ├── network/             # [Phase 5] Connectivity monitor, OkHttp downloader, checksum verifier
+│   └── sync/                # [Phase 5] WorkManager workers, idempotent sync orchestrator
 ├── feature/
-│   ├── home/            # Home Dashboard, Daily Goal, Continue Prep, Daily Challenge card
-│   ├── directory/       # Exam categories, authority details, syllabus & verified sources
-│   ├── practice/        # Practice setup, drill runner, immediate explanation UI
-│   ├── mockexam/        # Exam briefing, distraction-free runner, palette, scoring & review
-│   ├── analytics/       # Charts, subject/topic breakdown, weak-topic engine
-│   ├── revision/        # Mistakes ledger, bookmarks, custom retry drills
-│   ├── packs/           # Offline exam/subject pack manager, storage usage, updates
-│   ├── account/         # Guest/Google Sign-In (Credential Manager), profile, deletion
-│   └── ai/              # Phase 6: AI Tutor sheet, study plan assistant (Firebase.ai)
-└── navigation/          # Type-safe @Serializable routes, Adaptive NavRail / NavBar shell
+│   ├── onboarding/          # [Phase 1] 3-step Guest Mode onboarding + independence disclaimer
+│   ├── home/                # [Phase 1] Home Dashboard (zero-data honest states, pinned exams)
+│   ├── directory/           # [Phase 1] Directory search/filter + AuthorityDetail + ExamProfileDetail
+│   ├── placeholders/        # [Phase 1] Practice, Mocks, and Progress roadmap placeholders
+│   ├── settings/            # [Phase 1] Theme, Daily Goal, Preferred Exams, Non-Affiliation info
+│   ├── practice/            # [Phase 2] Practice setup, drill runner, immediate explanation UI
+│   ├── mockexam/            # [Phase 3] Exam briefing, distraction-free runner, palette, scoring
+│   ├── analytics/           # [Phase 4] Charts, subject/topic breakdown, weak-topic engine
+│   ├── revision/            # [Phase 4] Mistakes ledger, bookmarks, custom retry drills
+│   ├── packs/               # [Phase 5] Offline exam/subject pack manager, storage usage, updates
+│   ├── account/             # [Phase 5] Google Sign-In (Credential Manager), profile, deletion
+│   └── ai/                  # [Phase 6] AI Tutor sheet, study plan assistant (Firebase.ai)
+└── navigation/              # [Phase 1] @Serializable CadrePrepRoutes, TopLevelDestination, adaptive CadrePrepAppShell
 ```
 
 ### 2.3 Dependency Injection Strategy

@@ -1,6 +1,6 @@
 {
-  "name": "Project Exam",
-  "description": "Independent Android competitive examination preparation platform for Pakistan (Phase 0 product specification and architecture).",
+  "name": "CadrePrep",
+  "description": "Prepare with purpose. An independent, professional competitive examination preparation companion for Pakistani candidates.",
   "requestFramePermissions": [],
   "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
 }

@@ -1,14 +1,14 @@
-# Phased Development Roadmap — Project Exam
+# Phased Development Roadmap — CadrePrep
 
-**Document Status:** Phase 0 Baseline (Pending Stakeholder Approval)  
+**Document Status:** Phase 1 Completed (Awaiting Approval to Begin Phase 2)  
 **Rule:** Phases execute sequentially respecting hard technical dependencies. No premature implementation of future-phase features (e.g., monetization or AI before core offline preparation is solid).
 
 ---
 
 ## Roadmap Overview
-- **Phase 0:** Product definition and architecture *(Current Phase — Documentation Only)*
-- **Phase 1:** Application foundation, design system and navigation
-- **Phase 2:** Question bank and practice engine
+- **Phase 0:** Product definition and architecture *(Completed)*
+- **Phase 1:** Application foundation, design system and navigation *(Completed — `com.azanahmed.cadreprep`)*
+- **Phase 2:** Question bank and practice engine *(Pending Approval)*
 - **Phase 3:** Mock examination engine
 - **Phase 4:** Performance analytics and revision
 - **Phase 5:** Firebase integration and offline synchronisation
@@ -30,20 +30,18 @@
 
 ---
 
-## Phase 1: Application Foundation, Design System and Navigation
-- **Objectives:** Set up clean feature-oriented Kotlin architecture, unique `applicationId`, Material 3 theme, adaptive navigation shell, DataStore preferences, and core onboarding/Home/Directory skeletons.
-- **Features:**
-  - Unique `applicationId` (`com.aistudio.<brand>.<random>`), custom adaptive launcher icon (`app-icon-generation`), bundled local fonts (`font-util`).
-  - Material 3 `ColorScheme` (Light & Dark), `Typography`, `Shapes`, reusable components (`ExamCard`, `AuthorityBadge`, `DisclaimerBanner`, `ErrorStateView`).
-  - Type-safe Navigation Compose shell (`NavigationBar` on Compact, `NavigationRail` on Medium/Expanded).
-  - Onboarding flow (Independence disclosure, initial exam selection, daily goal setup, Guest Mode entry).
-  - Basic Home Dashboard shell & Examination Directory browsing (populated from bundled verified JSON seed of initial authorities/configurations/taxonomy).
-- **Dependencies:** Phase 0 stakeholder sign-off (including brand name lock or interim name confirmation).
-- **Deliverables:** `core/designsystem`, `core/datastore`, `core/model`, `navigation/`, `feature/home`, `feature/directory`, bundled starter taxonomy/authority JSON, custom adaptive app icon.
-- **Technical Risks:** Navigation backstack bugs across adaptive `NavigationBar`/`NavigationRail` layouts.
-- **Testing Requirements:** Robolectric navigation & onboarding CUJ tests; theme/contrast sanity checks; `compile_applet` verification.
-- **Acceptance Criteria:** Cold start `< 2s`, smooth light/dark switching, adaptive `Compact`/`Expanded` preview verification, onboarding completes and persists preferences in DataStore.
-- **Explicit Exclusions:** Practice runner, Mock exam engine, Analytics charts, Firebase cloud sync, AI Tutor, Billing/Ads.
+## Phase 1: Application Foundation, Design System and Navigation *(Completed)*
+- **Objectives:** Set up clean feature-oriented Kotlin architecture, locked `CadrePrep` brand identity (`com.azanahmed.cadreprep`), Material 3 theme, adaptive navigation shell, DataStore preferences, onboarding, Home dashboard, Examination Directory, and roadmap placeholders.
+- **Delivered Features:**
+  - Locked brand **CadrePrep** (*"Prepare with purpose."*), `applicationId` & `namespace` `com.azanahmed.cadreprep`, root Gradle project `CadrePrep`, custom adaptive launcher icon (`mipmap-*` + `mipmap-anydpi-v26`), local typography (`Plus Jakarta Sans`, `Inter`, `JetBrains Mono` via `font-util`).
+  - Material 3 `ColorScheme` (Light & Dark), `Typography`, `Shapes`, reusable components (`CadrePrepTopBar`, `ExamCard`, `AuthorityCard`, `SectionHeader`, `ActionButtons`, `SelectionChip`, `DisclaimerBanner`, `StateViews`, `ProgressIndicatorCard`, `DailyGoalCard`).
+  - Type-safe `@Serializable` Navigation Compose shell (`NavigationBar` on `< 600.dp`, `NavigationRail` on `>= 600.dp`).
+  - 3-step Guest Mode onboarding (Independence disclosure, initial exam selection, daily goal setup).
+  - Home Dashboard with zero-data honest states, Settings screen (`ThemeMode`, Daily Goal, Preferred Exams, Non-Affiliation disclosure), Examination Directory (search + category filters + `AuthorityDetailScreen` + `ExamProfileDetailScreen` with verified official URLs and unverified-pattern notices), and Phase 2–4 placeholder screens.
+- **Dependencies:** Phase 0 stakeholder sign-off and locked brand identity.
+- **Actual Deliverables:** `core/common`, `core/data`, `core/datastore`, `core/designsystem`, `core/di`, `core/model`, `navigation/`, `feature/{onboarding,home,directory,placeholders,settings}`, unit & Robolectric UI tests, `docs/PHASE_1_IMPLEMENTATION_REPORT.md`, `README.md`.
+- **Verification Results:** `gradle :app:assembleDebug :app:testDebugUnitTest :app:lintDebug` passed (`14/14` tests passing; `0` lint errors).
+- **Explicit Exclusions (Preserved):** Room question bank, Practice runner, Mock exam engine, Analytics charts, Firebase cloud sync, AI Tutor, Billing/Ads.
 
 ---
 

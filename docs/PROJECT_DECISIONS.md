@@ -1,8 +1,8 @@
-# Project Decisions Register & Consistency Baseline — Project Exam
+# Project Decisions Register & Consistency Baseline — CadrePrep
 
-**Document Status:** Phase 0 Master Decision Log (Requires Human Approval Prior to Phase 1)
+**Document Status:** Phase 1 Active Decision Log (Updated with Locked Brand Identity & Phase 1 Implementation Decisions)
 
-This document consolidates every architectural, product, commercial, content, and compliance decision across all Phase 0 specifications (`docs/*.md`), explicitly separating confirmed facts from assumptions, recommendations, unresolved choices, and risks.
+This document consolidates every architectural, product, commercial, content, and compliance decision across all specifications (`docs/*.md`), explicitly separating confirmed facts from assumptions, recommendations, unresolved choices, and risks.
 
 ---
 
@@ -22,6 +22,10 @@ This document consolidates every architectural, product, commercial, content, an
 | **CD-10** | Monetization Guardrails | No monetization in Phase 0–6; Freemium (Play Billing Monthly/Quarterly/Exam Packs + AdMob Free Tier) deferred to Phase 7; **zero ads during active Practice/Mock/Challenge runners**; no arbitrary PKR prices in Phase 0. | `MONETIZATION_STRATEGY.md` |
 | **CD-11** | Privacy & Play Compliance | Never collect CNIC, GPS location, or broad storage permissions (`READ_EXTERNAL_STORAGE`/`READ_MEDIA_*`); JSON-only packs (no DCL); mandatory In-App + Web Account Deletion routes. | `SECURITY_AND_PRIVACY.md` |
 | **CD-12** | AI Non-Dependency | Future Firebase AI Logic (`Firebase.ai` + App Check, no embedded `GEMINI_API_KEY`) in Phase 6 is strictly optional and never required for practice, mock scoring, or offline use. | `PRODUCT_REQUIREMENTS.md`, `TECHNICAL_ARCHITECTURE.md` |
+| **CD-13** | Locked Brand Identity | Official commercial brand locked to **CadrePrep** (*"Prepare with purpose."*); root Gradle project name `CadrePrep`; repository name remains `Exam-app`. | `UI_UX_GUIDELINES.md`, `PHASE_1_IMPLEMENTATION_REPORT.md` |
+| **CD-14** | Approved Development Identity | Android `applicationId` and `namespace` set to **`com.azanahmed.cadreprep`** as the approved development identity (migrated cleanly from `com.example`). Final Google Play package registration availability and IPO trademark clearance must still be verified prior to public publishing. | `PHASE_1_IMPLEMENTATION_REPORT.md`, `app/build.gradle.kts` |
+| **CD-15** | GB Directory Classification | Gilgit-Baltistan is modeled explicitly in the Phase 1 Examination Directory as a **Regional Recruitment Category** (`gb_recruitment`), linking official GB/Federal portals rather than fabricating a standalone "GBPSC" statutory body or unverified test rules. | `DirectorySeedData.kt`, `PHASE_1_IMPLEMENTATION_REPORT.md` |
+| **CD-16** | Zero Fake Metrics & Unverified Pattern Policy | Phase 1 Home Dashboard displays real `0`-of-target / `"Not Started"` states only, and all Examination Directory profiles keep `patternVerificationStatus = UNVERIFIED_PHASE_1` with an explicit notice until official patterns are verified in Phase 2–3. | `HomeScreen.kt`, `DirectorySeedData.kt` |
 
 ---
 
@@ -53,11 +57,11 @@ This document consolidates every architectural, product, commercial, content, an
 
 | ID | Decision Required | Options | Impacted Phase |
 |---|---|---|---|
-| **UD-01** | **Final Commercial Brand Name** | Pick from the 10 proposed names (`MeritPath`, `Qabil`, `PrepScribe`, `ExamDesk`, `Nishaan Prep`, `CadrePrep`, `TestCraft PK`, `Meezan Prep`, `SabaqLab`, `Aghaz Prep`) or supply custom name **after** trademark/domain/Play Store uniqueness checks. | Phase 1 (App Icon, Theme, Package `applicationId`, Strings) |
+| **UD-01** | **Public Publishing Checks for Brand & Package ID** | **CadrePrep** (*"Prepare with purpose."*) and `com.azanahmed.cadreprep` are locked as the development identity (CD-13, CD-14). Verify IPO Pakistan trademark, domain availability, and Google Play Console package availability before public release. | Phase 8 (Pre-Release) |
 | **UD-02** | **Content Pack Hosting Backend & Blaze Billing Approval** | **Option A:** Firebase Storage (requires upgrading project to **Blaze** pay-as-you-go + manual Firebase Console bucket setup; supports native Storage rules/signed URLs for Premium packs).<br>**Option B:** Firebase Hosting / external static HTTPS CDN for free packs initially, deferring Blaze/signed URLs until Phase 7. | Phase 5 |
-| **UD-03** | **Guest Mode Auth Implementation** | **Option A (Recommended):** Pure Local-First Guest Mode (Room/DataStore) + Credential Manager Google Sign-In merge.<br>**Option B:** Manually enable Firebase Anonymous Auth in Firebase Console + `linkWithCredential` (requires manual console step; unsupported in automated AI Studio backend provisioning). | Phase 5 |
-| **UD-04** | **Initial Specific Exam Titles & Seed Scope** | Confirm exact 4–6 initial exam blueprints (e.g., FPSC General One-Paper, PPSC One-Paper, NTS NAT/General, ETEA Screening, GB Recruitment, KP Screening) and official source URLs for Phase 1–3 starter data. | Phase 1–3 |
-| **UD-05** | **Urdu Support Timing** | Confirm English-only V1 vs Urdu-script UI/MCQs in V1. | Phase 1–2 |
+| **UD-03** | **Guest Mode Auth Implementation** | **Option A (Adopted in Phase 1 + Recommended for Phase 5):** Pure Local-First Guest Mode (DataStore + Room) + Credential Manager Google Sign-In merge.<br>**Option B:** Manually enable Firebase Anonymous Auth in Firebase Console + `linkWithCredential` (requires manual console step; unsupported in automated AI Studio backend provisioning). | Phase 5 |
+| **UD-04** | **Verified Exam Configurations & Starter MCQs** | Verify exact official durations, question counts, section breakdowns, and negative-marking rules from official FPSC/PPSC/NTS/ETEA/KPPSC/GB circulars to upgrade Phase 1 `UNVERIFIED_PHASE_1` placeholders and assemble the ~100–150 starter MCQ set. | Phase 2–3 |
+| **UD-05** | **Urdu Support Timing** | Confirm English-only V1 vs Urdu-script UI/MCQs in V1. | Phase 2 |
 | **UD-06** | **Phase 6 AI Tier Access & Phase 7 PKR Pricing** | Decide whether Free users receive a tiny weekly AI Tutor preview or AI is Premium-only; approve beta willingness-to-pay research before setting Monthly/Quarterly/Pack PKR prices. | Phase 6–7 |
 | **UD-07** | **Admin CMS Hosting Stack** | Choose lightweight Firebase-hosted React/Next.js internal admin web tool vs CLI/scripted JSON pack builder for Phase 7. | Phase 7 |
 

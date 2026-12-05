@@ -1,7 +1,8 @@
-# Product Requirements Document (PRD) — Project Exam
+# Product Requirements Document (PRD) — CadrePrep
 
-**Document Status:** Phase 0 Baseline (Pending Stakeholder Approval)  
-**Product Codename:** Project Exam (Final commercial brand name TBD; see `docs/UI_UX_GUIDELINES.md` and `docs/PROJECT_DECISIONS.md`)  
+**Document Status:** Phase 1 Foundation Implemented (Brand Locked; Phases 2–8 Approved Roadmap)  
+**Commercial Brand:** **CadrePrep** (*"Prepare with purpose."*) — formerly codenamed Project Exam in Phase 0  
+**Development Application ID:** `com.azanahmed.cadreprep`  
 **Target Platform:** Android (Kotlin, Jetpack Compose, Material 3, Offline-First)  
 **Primary Market:** Pakistan (Federal, Provincial, Gilgit-Baltistan, Khyber Pakhtunkhwa)
 
@@ -215,12 +216,12 @@ Before public Play Store launch, run a structured **4-week Closed Beta** (Google
 
 ---
 
-## 6. Phase 0 Decision Classification (PRD)
+## 6. Decision Classification Summary (Updated for Phase 1)
 
 | Classification | Item |
 |---|---|
-| **Confirmed** | Independent Pakistan exam prep platform (not LMS/official portal); FPSC/PPSC/NTS/ETEA/GB/KP initial coverage; non-uniform configurable exam profiles; offline-first Room architecture; guest trial without mandatory signup; no ads during active exams; AI strictly optional/non-blocking. |
+| **Confirmed** | Locked brand **CadrePrep** (*"Prepare with purpose."*) with `com.azanahmed.cadreprep` development identifier; independent Pakistan exam prep platform (not LMS/official portal); FPSC/PPSC/NTS/ETEA/KPPSC/GB Recruitment initial coverage (GB classified explicitly as Regional Recruitment Category); non-uniform configurable exam profiles with explicit unverified-pattern notices until verified; offline-first architecture; guest trial without mandatory signup; no ads during active exams; AI strictly optional/non-blocking. |
 | **Assumptions** | Target candidates primarily use mid-range Android devices (`minSdk 24+`) with intermittent mobile connectivity; English is the primary initial assessment language for general recruitment MCQs (Urdu support deferred). |
 | **Recommendations** | Use Local-First Guest Mode + Credential Manager Google Sign-In with Local-to-Cloud merge rather than Firebase Anonymous Auth; launch Closed Beta in GB/KP/Punjab/Federal cohorts before monetization. |
-| **Unresolved** | Final commercial brand name; exact initial subset of specific exam titles under FPSC/PPSC/NTS/ETEA/GB/KP; whether Urdu-script MCQs are required in V1 or V2; whether Firebase Anonymous Auth must be manually enabled. |
+| **Unresolved** | Google Play Store final package registration availability check for `com.azanahmed.cadreprep` before public release; exact verified question counts/durations/marking schemes for Phase 2–3 mock blueprints; whether Urdu-script MCQs are required in V1 or V2; whether Firebase Anonymous Auth must be manually enabled. |
 | **Risks** | Exam authorities changing syllabus/marking patterns without notice (mitigated by `lastVerifiedAt` + source URLs + modular configs); mid-range device storage/OOM pressure on large packs (mitigated by compressed JSON streaming import). |

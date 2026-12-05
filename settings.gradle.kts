@@ -22,6 +22,6 @@ dependencyResolutionManagement {
   }
 }
 
-rootProject.name = "Project Exam"
+rootProject.name = "CadrePrep"
 
 include(":app")

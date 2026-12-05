@@ -1,6 +1,6 @@
-# UI/UX Guidelines & Brand Direction — Project Exam
+# UI/UX Guidelines & Brand Identity — CadrePrep
 
-**Document Status:** Phase 0 Baseline (Initial Art Direction & Naming Proposals Pending Approval)  
+**Document Status:** Phase 1 Design System Implemented (**CadrePrep** — *"Prepare with purpose."*)  
 **Design System:** Material Design 3 (Jetpack Compose)
 
 ---
@@ -36,7 +36,7 @@ All colors are centralized in `ui/theme/Color.kt` and `Theme.kt` (zero hardcoded
 | **Error** | `#B91C1C` | `#F87171` | Wrong answer highlight, negative marking alert, validation errors |
 
 ### 2.2 Typography & Spacing Hierarchy
-- **Readability Scale:** Clean sans-serif (`Inter` or `Plus Jakarta Sans` + `JetBrains Mono` / tabular numerals via `fontFeatureSettings = "tnum"` for exam countdown timers and score tables; installed locally via `font-util` in Phase 1).
+- **Readability Scale:** Clean sans-serif headings (`Plus Jakarta Sans`), legible body/UI text (`Inter`), and monospaced tabular numerals (`JetBrains Mono` / `tnum`) for exam countdown timers and score tables—all bundled locally under `app/src/main/res/font/` via `font-util` in Phase 1.
 - **MCQ Stem (`titleMedium` / `bodyLarge`):** `17.sp` with `26.sp` line height (`1.5x+`) for fatigue-free long-form reading.
 - **Option Cards (`bodyLarge`):** Minimum `56.dp` height, generous `16.dp` internal padding, clear `A` / `B` / `C` / `D` circular prefix badges.
 - **Spacing Grid:** Strict `8.dp` base grid (`16.dp` screen horizontal margins, `12.dp`–`16.dp` card gaps, `24.dp` section breaks).
@@ -96,16 +96,16 @@ All colors are centralized in `ui/theme/Color.kt` and `Theme.kt` (zero hardcoded
 | 9 | **SabaqLab** | Structured learning & practice laboratory | Combines *"Sabaq"* (lesson) with *Lab* (data-driven analytics & mock drills); friendly yet disciplined. | 8 chars |
 | 10 | **Aghaz Prep** | Accessible starting point for new & regional aspirants | *"Aghaz"* (beginning/launch) resonates strongly with graduates and intermediate candidates starting their career journey. | 10 chars |
 
-**Phase 0 Recommendation:** Shortlist **MeritPath**, **Qabil**, and **CadrePrep** for trademark/domain/Play Store availability screening and beta candidate preference polling.
+**Phase 1 Locked Selection:** **CadrePrep** (*"Prepare with purpose."*) has been approved as the official brand identity (`9 chars` Play title; development package `com.azanahmed.cadreprep`), paired with Deep Navy (`#0F2744` / launcher mark `#0E2946`) and Emerald Teal (`#0D8A72`) palette tokens. Pre-launch trademark (IPO Pakistan) and Play Store package checks remain required prior to public store listing.
 
 ---
 
-## 6. Phase 0 Decision Classification (UI/UX)
+## 6. Decision Classification (UI/UX — Updated for Phase 1)
 
 | Classification | Item |
 |---|---|
-| **Confirmed** | Material 3 Jetpack Compose; deep navy + teal/emerald initial art direction; light & dark themes; distraction-free mock runner; `Compact`/`Medium`/`Expanded` adaptive layouts; `48.dp` min touch targets; `snake_case` `testTag`s. |
+| **Confirmed** | Official brand **CadrePrep** (*"Prepare with purpose."*); Material 3 Jetpack Compose (`core/designsystem`); Deep Navy + Emerald Teal palette; Light/Dark/System theme persistence; `Plus Jakarta Sans` + `Inter` + `JetBrains Mono` local fonts; adaptive `NavigationBar` (`< 600.dp`) / `NavigationRail` (`>= 600.dp`); `48.dp` min touch targets; `snake_case` `testTag`s. |
 | **Assumptions** | English LTR is the primary UI direction for V1; Urdu RTL localization is deferred to a post-V1 milestone unless demanded in beta. |
-| **Recommendations** | Adopt `Inter` + `JetBrains Mono` (tabular timer digits) locally via `font-util`; shortlist `MeritPath`, `Qabil`, `CadrePrep` for availability verification. |
-| **Unresolved** | Final approved commercial brand name; exact typography pairing sign-off; whether onboarding defaults to Light or System theme. |
-| **Risks** | Overly dense analytics charts crowding small 5-inch/compact screens (mitigated by progressive disclosure cards and `Compact` single-series chart layouts). |
+| **Recommendations** | Keep `ThemeMode.SYSTEM` as the initial default in onboarding/settings with immediate in-app Light/Dark switching. |
+| **Unresolved** | Formal IPO Pakistan trademark filing and Google Play package availability check for `com.azanahmed.cadreprep` prior to public launch; distraction-free Mock Runner layout tuning in Phase 3. |
+| **Risks** | Overly dense analytics charts crowding small compact screens in Phase 4 (mitigated by progressive disclosure cards and `Compact` single-series chart layouts). |

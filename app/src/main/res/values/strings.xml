@@ -1,3 +1,14 @@
 <resources>
-    <string name="app_name">Project Exam</string>
+    <string name="app_name">CadrePrep</string>
+    <string name="brand_tagline">Prepare with purpose.</string>
+    <string name="brand_positioning">An independent, professional competitive examination preparation companion for Pakistani candidates.</string>
+    <string name="disclaimer_non_affiliation_short">Independent prep platform. Not affiliated with FPSC, PPSC, NTS, ETEA, KPPSC, GB recruitment authorities, or any government body.</string>
+    <string name="disclaimer_non_affiliation_full">CadrePrep is an independently developed educational preparation platform. It is not officially affiliated with, endorsed by, or connected to FPSC, PPSC, NTS, ETEA, KPPSC, Gilgit-Baltistan recruitment authorities, or any Government of Pakistan institution. Always confirm official advertisements, eligibility criteria, schedules, and examination rules on the respective official authority website.</string>
+    <string name="cd_app_logo">CadrePrep emblem</string>
+    <string name="cd_settings">Open Settings</string>
+    <string name="cd_navigate_back">Navigate back</string>
+    <string name="cd_clear_search">Clear search query</string>
+    <string name="cd_open_official_site">Open official website externally</string>
+    <string name="pattern_unverified_notice">Examination pattern information will be added after official-source verification.</string>
+    <string name="official_notice_reminder">Consult the official authority website for current advertisements, eligibility rules, and updated examination patterns.</string>
 </resources>
