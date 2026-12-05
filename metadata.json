@@ -1,0 +1,6 @@
+{
+  "name": "Project Exam",
+  "description": "Independent Android competitive examination preparation platform for Pakistan (Phase 0 product specification and architecture).",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
