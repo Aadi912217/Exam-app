@@ -19,6 +19,15 @@ import com.azanahmed.cadreprep.core.database.repository.RoomQuestionRepository
 import com.azanahmed.cadreprep.core.database.seed.SeedImporter
 import com.azanahmed.cadreprep.core.datastore.DataStorePreferencesRepository
 import com.azanahmed.cadreprep.core.datastore.PreferencesRepository
+import com.azanahmed.cadreprep.feature.mockexam.data.RoomMockAttemptRepository
+import com.azanahmed.cadreprep.feature.mockexam.data.RoomMockBlueprintRepository
+import com.azanahmed.cadreprep.feature.mockexam.domain.AutoSubmitExpiredAttemptUseCase
+import com.azanahmed.cadreprep.feature.mockexam.domain.GetRemainingTimeUseCase
+import com.azanahmed.cadreprep.feature.mockexam.domain.MockAttemptRepository
+import com.azanahmed.cadreprep.feature.mockexam.domain.MockBlueprintRepository
+import com.azanahmed.cadreprep.feature.mockexam.domain.RestoreActiveMockAttemptUseCase
+import com.azanahmed.cadreprep.feature.mockexam.domain.ScoreMockAttemptUseCase
+import com.azanahmed.cadreprep.feature.mockexam.domain.StartMockAttemptUseCase
 
 interface AppContainer {
     val dispatchers: AppDispatchers
@@ -32,6 +41,13 @@ interface AppContainer {
     val practiceRepository: PracticeRepository
     val bookmarkRepository: BookmarkRepository
     val questionReportRepository: QuestionReportRepository
+    val mockBlueprintRepository: MockBlueprintRepository
+    val mockAttemptRepository: MockAttemptRepository
+    val scoreMockAttemptUseCase: ScoreMockAttemptUseCase
+    val getRemainingTimeUseCase: GetRemainingTimeUseCase
+    val startMockAttemptUseCase: StartMockAttemptUseCase
+    val autoSubmitExpiredAttemptUseCase: AutoSubmitExpiredAttemptUseCase
+    val restoreActiveMockAttemptUseCase: RestoreActiveMockAttemptUseCase
 }
 
 class DefaultAppContainer(
@@ -39,7 +55,7 @@ class DefaultAppContainer(
 ) : AppContainer {
     override val dispatchers: AppDispatchers = AppDispatchers()
 
-    override val clock: AppClock = SystemAppClock()
+    override val clock: AppClock = SystemAppClock(context.applicationContext)
 
     override val isDebugContentAllowed: Boolean = BuildConfig.DEBUG
 
@@ -96,5 +112,45 @@ class DefaultAppContainer(
             interactionDao = database.interactionDao(),
             dispatchers = dispatchers,
             clock = clock,
+        )
+
+    override val scoreMockAttemptUseCase: ScoreMockAttemptUseCase = ScoreMockAttemptUseCase()
+
+    override val getRemainingTimeUseCase: GetRemainingTimeUseCase = GetRemainingTimeUseCase(clock = clock)
+
+    override val mockBlueprintRepository: MockBlueprintRepository =
+        RoomMockBlueprintRepository(
+            mockExamDao = database.mockExamDao(),
+            questionRepository = questionRepository,
+            seedImporter = seedImporter,
+            dispatchers = dispatchers,
+            clock = clock,
+        )
+
+    override val mockAttemptRepository: MockAttemptRepository =
+        RoomMockAttemptRepository(
+            database = database,
+            mockExamDao = database.mockExamDao(),
+            questionRepository = questionRepository,
+            interactionDao = database.interactionDao(),
+            seedImporter = seedImporter,
+            dispatchers = dispatchers,
+            clock = clock,
+            scoreUseCase = scoreMockAttemptUseCase,
+        )
+
+    override val startMockAttemptUseCase: StartMockAttemptUseCase =
+        StartMockAttemptUseCase(
+            blueprintRepository = mockBlueprintRepository,
+            attemptRepository = mockAttemptRepository,
+        )
+
+    override val autoSubmitExpiredAttemptUseCase: AutoSubmitExpiredAttemptUseCase =
+        AutoSubmitExpiredAttemptUseCase(attemptRepository = mockAttemptRepository)
+
+    override val restoreActiveMockAttemptUseCase: RestoreActiveMockAttemptUseCase =
+        RestoreActiveMockAttemptUseCase(
+            attemptRepository = mockAttemptRepository,
+            getRemainingTimeUseCase = getRemainingTimeUseCase,
         )
 }

@@ -23,6 +23,15 @@ import com.azanahmed.cadreprep.core.database.seed.SeedImporter
 import com.azanahmed.cadreprep.core.datastore.DataStorePreferencesRepository
 import com.azanahmed.cadreprep.core.datastore.PreferencesRepository
 import com.azanahmed.cadreprep.core.di.AppContainer
+import com.azanahmed.cadreprep.feature.mockexam.data.RoomMockAttemptRepository
+import com.azanahmed.cadreprep.feature.mockexam.data.RoomMockBlueprintRepository
+import com.azanahmed.cadreprep.feature.mockexam.domain.AutoSubmitExpiredAttemptUseCase
+import com.azanahmed.cadreprep.feature.mockexam.domain.GetRemainingTimeUseCase
+import com.azanahmed.cadreprep.feature.mockexam.domain.MockAttemptRepository
+import com.azanahmed.cadreprep.feature.mockexam.domain.MockBlueprintRepository
+import com.azanahmed.cadreprep.feature.mockexam.domain.RestoreActiveMockAttemptUseCase
+import com.azanahmed.cadreprep.feature.mockexam.domain.ScoreMockAttemptUseCase
+import com.azanahmed.cadreprep.feature.mockexam.domain.StartMockAttemptUseCase
 import java.io.File
 import kotlin.random.Random
 import kotlinx.coroutines.CoroutineScope
@@ -32,9 +41,22 @@ import kotlinx.coroutines.SupervisorJob
 class FakeAppClock(
     var currentEpochMs: Long = 1_760_000_000_000L,
     var currentElapsedMs: Long = 10_000L,
+    var currentBootCount: Int = 1,
 ) : AppClock {
     override fun nowEpochMs(): Long = currentEpochMs
     override fun elapsedRealtimeMs(): Long = currentElapsedMs
+    override fun bootCount(): Int = currentBootCount
+
+    fun advanceBy(ms: Long) {
+        currentEpochMs += ms
+        currentElapsedMs += ms
+    }
+
+    fun simulateReboot(offlineDurationMs: Long, newUptimeMs: Long = 2_000L) {
+        currentBootCount += 1
+        currentEpochMs += offlineDurationMs
+        currentElapsedMs = newUptimeMs
+    }
 }
 
 class TestAppContainer(
@@ -58,6 +80,7 @@ class TestAppContainer(
             .build()
     } else {
         Room.databaseBuilder(context, CadrePrepDatabase::class.java, dbFile.absolutePath)
+            .addMigrations(*com.azanahmed.cadreprep.core.database.migration.DatabaseMigrations.ALL_MIGRATIONS)
             .allowMainThreadQueries()
             .build()
     }
@@ -120,6 +143,47 @@ class TestAppContainer(
             interactionDao = database.interactionDao(),
             dispatchers = dispatchers,
             clock = clock,
+        )
+
+    override val scoreMockAttemptUseCase: ScoreMockAttemptUseCase = ScoreMockAttemptUseCase()
+
+    override val getRemainingTimeUseCase: GetRemainingTimeUseCase = GetRemainingTimeUseCase(clock = clock)
+
+    override val mockBlueprintRepository: MockBlueprintRepository =
+        RoomMockBlueprintRepository(
+            mockExamDao = database.mockExamDao(),
+            questionRepository = questionRepository,
+            seedImporter = seedImporter,
+            dispatchers = dispatchers,
+            clock = clock,
+        )
+
+    override val mockAttemptRepository: MockAttemptRepository =
+        RoomMockAttemptRepository(
+            database = database,
+            mockExamDao = database.mockExamDao(),
+            questionRepository = questionRepository,
+            interactionDao = database.interactionDao(),
+            seedImporter = seedImporter,
+            dispatchers = dispatchers,
+            clock = clock,
+            random = random,
+            scoreUseCase = scoreMockAttemptUseCase,
+        )
+
+    override val startMockAttemptUseCase: StartMockAttemptUseCase =
+        StartMockAttemptUseCase(
+            blueprintRepository = mockBlueprintRepository,
+            attemptRepository = mockAttemptRepository,
+        )
+
+    override val autoSubmitExpiredAttemptUseCase: AutoSubmitExpiredAttemptUseCase =
+        AutoSubmitExpiredAttemptUseCase(attemptRepository = mockAttemptRepository)
+
+    override val restoreActiveMockAttemptUseCase: RestoreActiveMockAttemptUseCase =
+        RestoreActiveMockAttemptUseCase(
+            attemptRepository = mockAttemptRepository,
+            getRemainingTimeUseCase = getRemainingTimeUseCase,
         )
 
     fun close() {

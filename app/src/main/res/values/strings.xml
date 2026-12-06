@@ -11,4 +11,9 @@
     <string name="cd_open_official_site">Open official website externally</string>
     <string name="pattern_unverified_notice">Examination pattern information will be added after official-source verification.</string>
     <string name="official_notice_reminder">Consult the official authority website for current advertisements, eligibility rules, and updated examination patterns.</string>
+    <string name="mock_pattern_unverified_cta">Official examination pattern has not yet been verified. You can still create a custom practice simulation.</string>
+    <string name="mock_custom_simulation_notice">Custom simulation — not an official examination blueprint.</string>
+    <string name="mock_debug_simulation_notice">Development simulation — questions pending independent editorial review. This is not an official examination paper.</string>
+    <string name="mock_release_empty_notice">No verified examination questions are published for this build yet. Mock simulations will activate once independently verified question packs are published.</string>
+    <string name="mock_honest_result_notice">Mock results are for personal self-assessment only and do not represent official merit rankings, percentiles, or examination certification.</string>
 </resources>

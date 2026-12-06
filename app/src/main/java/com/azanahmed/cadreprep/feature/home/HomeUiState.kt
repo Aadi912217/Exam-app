@@ -3,6 +3,7 @@ package com.azanahmed.cadreprep.feature.home
 import com.azanahmed.cadreprep.core.model.DailyStudyGoal
 import com.azanahmed.cadreprep.core.model.ExaminationAuthority
 import com.azanahmed.cadreprep.core.model.PracticeSession
+import com.azanahmed.cadreprep.feature.mockexam.domain.MockExamAttempt
 
 data class HomeUiState(
     val isLoading: Boolean = true,
@@ -13,5 +14,7 @@ data class HomeUiState(
     val todayAnsweredCount: Int = 0,
     val inProgressSession: PracticeSession? = null,
     val availableQuestionCount: Int = 0,
+    val activeMockAttempt: MockExamAttempt? = null,
+    val latestSubmittedMock: MockExamAttempt? = null,
     val isDebugContentAllowed: Boolean = false,
 )

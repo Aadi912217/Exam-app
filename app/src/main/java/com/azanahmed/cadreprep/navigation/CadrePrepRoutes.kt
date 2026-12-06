@@ -46,6 +46,35 @@ data object PracticeHistoryRoute : CadrePrepRoute
 data object MocksRoute : CadrePrepRoute
 
 @Serializable
+data class CustomMockSetupRoute(
+    val authorityId: String? = null,
+    val examId: String? = null,
+) : CadrePrepRoute
+
+@Serializable
+data class MockBriefingRoute(
+    val blueprintId: String,
+) : CadrePrepRoute
+
+@Serializable
+data class MockRunnerRoute(
+    val attemptId: String,
+) : CadrePrepRoute
+
+@Serializable
+data class MockResultRoute(
+    val attemptId: String,
+) : CadrePrepRoute
+
+@Serializable
+data class MockReviewRoute(
+    val attemptId: String,
+) : CadrePrepRoute
+
+@Serializable
+data object MockHistoryRoute : CadrePrepRoute
+
+@Serializable
 data object ProgressRoute : CadrePrepRoute
 
 @Serializable

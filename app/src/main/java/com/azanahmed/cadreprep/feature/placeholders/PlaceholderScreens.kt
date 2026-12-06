@@ -9,7 +9,6 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.outlined.Assignment
 import androidx.compose.material.icons.outlined.Analytics
 import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material3.Icon
@@ -28,25 +27,6 @@ import com.azanahmed.cadreprep.core.designsystem.component.CadrePrepTopBar
 import com.azanahmed.cadreprep.core.designsystem.component.DisclaimerBanner
 import com.azanahmed.cadreprep.core.designsystem.component.EmptyStateView
 import com.azanahmed.cadreprep.core.designsystem.component.SecondaryActionButton
-
-@Composable
-fun MocksPlaceholderScreen(
-    onOpenExamsDirectory: () -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    FeaturePlaceholderScaffold(
-        title = "Mocks",
-        subtitle = "Timed examination simulations",
-        emptyTitle = "Realistic Mock Simulations Are Coming",
-        emptyMessage = "Configurable timed mock examinations with section navigation, question palettes, mark-for-review, and verified marking rules are scheduled for Phase 3.",
-        icon = Icons.AutoMirrored.Outlined.Assignment,
-        ctaLabel = "Browse Examination Authorities",
-        ctaTestTag = "placeholder_mocks_to_exams_button",
-        screenTestTag = "mocks_placeholder_screen",
-        onPrimaryAction = onOpenExamsDirectory,
-        modifier = modifier,
-    )
-}
 
 @Composable
 fun ProgressPlaceholderScreen(

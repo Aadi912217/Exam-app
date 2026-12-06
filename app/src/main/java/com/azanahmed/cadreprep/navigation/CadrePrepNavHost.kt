@@ -41,9 +41,22 @@ import com.azanahmed.cadreprep.feature.directory.DirectoryViewModel
 import com.azanahmed.cadreprep.feature.directory.ExamProfileDetailScreen
 import com.azanahmed.cadreprep.feature.home.HomeScreen
 import com.azanahmed.cadreprep.feature.home.HomeViewModel
+import com.azanahmed.cadreprep.feature.mockexam.presentation.CustomMockSetupViewModel
+import com.azanahmed.cadreprep.feature.mockexam.presentation.MockBriefingViewModel
+import com.azanahmed.cadreprep.feature.mockexam.presentation.MockHistoryViewModel
+import com.azanahmed.cadreprep.feature.mockexam.presentation.MockHubViewModel
+import com.azanahmed.cadreprep.feature.mockexam.presentation.MockResultViewModel
+import com.azanahmed.cadreprep.feature.mockexam.presentation.MockReviewViewModel
+import com.azanahmed.cadreprep.feature.mockexam.presentation.MockRunnerViewModel
+import com.azanahmed.cadreprep.feature.mockexam.ui.CustomMockSetupScreen
+import com.azanahmed.cadreprep.feature.mockexam.ui.MockBriefingScreen
+import com.azanahmed.cadreprep.feature.mockexam.ui.MockHistoryScreen
+import com.azanahmed.cadreprep.feature.mockexam.ui.MockHubScreen
+import com.azanahmed.cadreprep.feature.mockexam.ui.MockResultScreen
+import com.azanahmed.cadreprep.feature.mockexam.ui.MockReviewScreen
+import com.azanahmed.cadreprep.feature.mockexam.ui.MockRunnerScreen
 import com.azanahmed.cadreprep.feature.onboarding.OnboardingScreen
 import com.azanahmed.cadreprep.feature.onboarding.OnboardingViewModel
-import com.azanahmed.cadreprep.feature.placeholders.MocksPlaceholderScreen
 import com.azanahmed.cadreprep.feature.placeholders.ProgressPlaceholderScreen
 import com.azanahmed.cadreprep.feature.practice.BookmarksScreen
 import com.azanahmed.cadreprep.feature.practice.BookmarksViewModel
@@ -215,6 +228,9 @@ private fun CadrePrepNavHost(
                     directoryRepository = appContainer.directoryRepository,
                     preferencesRepository = appContainer.preferencesRepository,
                     practiceRepository = appContainer.practiceRepository,
+                    mockAttemptRepository = appContainer.mockAttemptRepository,
+                    autoSubmitExpiredAttemptUseCase = appContainer.autoSubmitExpiredAttemptUseCase,
+                    restoreActiveMockAttemptUseCase = appContainer.restoreActiveMockAttemptUseCase,
                     isDebugContentAllowed = appContainer.isDebugContentAllowed,
                 ),
             )
@@ -228,6 +244,13 @@ private fun CadrePrepNavHost(
                 onOpenPractice = { onNavigateToTopLevel(TopLevelDestination.PRACTICE) },
                 onResumeSession = { sessionId ->
                     navController.navigate(PracticeRunnerRoute(sessionId))
+                },
+                onOpenMocks = { onNavigateToTopLevel(TopLevelDestination.MOCKS) },
+                onResumeMockAttempt = { attemptId ->
+                    navController.navigate(MockRunnerRoute(attemptId))
+                },
+                onOpenMockResult = { attemptId ->
+                    navController.navigate(MockResultRoute(attemptId))
                 },
             )
         }
@@ -432,8 +455,181 @@ private fun CadrePrepNavHost(
         }
 
         composable<MocksRoute> {
-            MocksPlaceholderScreen(
-                onOpenExamsDirectory = { onNavigateToTopLevel(TopLevelDestination.EXAMS) },
+            val viewModel: MockHubViewModel = viewModel(
+                factory = MockHubViewModel.provideFactory(
+                    directoryRepository = appContainer.directoryRepository,
+                    blueprintRepository = appContainer.mockBlueprintRepository,
+                    attemptRepository = appContainer.mockAttemptRepository,
+                    questionRepository = appContainer.questionRepository,
+                    autoSubmitExpiredAttemptUseCase = appContainer.autoSubmitExpiredAttemptUseCase,
+                    restoreActiveMockAttemptUseCase = appContainer.restoreActiveMockAttemptUseCase,
+                ),
+            )
+            MockHubScreen(
+                viewModel = viewModel,
+                onCreateCustomMock = { authorityId, examId ->
+                    navController.navigate(
+                        CustomMockSetupRoute(
+                            authorityId = authorityId,
+                            examId = examId,
+                        ),
+                    )
+                },
+                onOpenBriefing = { blueprintId ->
+                    navController.navigate(MockBriefingRoute(blueprintId))
+                },
+                onResumeAttempt = { attemptId ->
+                    navController.navigate(MockRunnerRoute(attemptId))
+                },
+                onOpenHistory = {
+                    navController.navigate(MockHistoryRoute)
+                },
+            )
+        }
+
+        composable<CustomMockSetupRoute> { backStackEntry ->
+            val route: CustomMockSetupRoute = backStackEntry.toRoute()
+            val viewModel: CustomMockSetupViewModel = viewModel(
+                factory = CustomMockSetupViewModel.provideFactory(
+                    directoryRepository = appContainer.directoryRepository,
+                    blueprintRepository = appContainer.mockBlueprintRepository,
+                    initialAuthorityId = route.authorityId,
+                    initialExamId = route.examId,
+                ),
+            )
+            CustomMockSetupScreen(
+                viewModel = viewModel,
+                onNavigateBack = { navController.popBackStack() },
+                onBlueprintCreated = { blueprintId ->
+                    navController.navigate(MockBriefingRoute(blueprintId)) {
+                        popUpTo<CustomMockSetupRoute> { inclusive = true }
+                    }
+                },
+            )
+        }
+
+        composable<MockBriefingRoute> { backStackEntry ->
+            val route: MockBriefingRoute = backStackEntry.toRoute()
+            val viewModel: MockBriefingViewModel = viewModel(
+                factory = MockBriefingViewModel.provideFactory(
+                    blueprintId = route.blueprintId,
+                    blueprintRepository = appContainer.mockBlueprintRepository,
+                    directoryRepository = appContainer.directoryRepository,
+                    questionRepository = appContainer.questionRepository,
+                    startMockAttemptUseCase = appContainer.startMockAttemptUseCase,
+                ),
+            )
+            MockBriefingScreen(
+                viewModel = viewModel,
+                onNavigateBack = { navController.popBackStack() },
+                onAttemptStarted = { attemptId ->
+                    navController.navigate(MockRunnerRoute(attemptId)) {
+                        popUpTo<MockBriefingRoute> { inclusive = true }
+                    }
+                },
+            )
+        }
+
+        composable<MockRunnerRoute> { backStackEntry ->
+            val route: MockRunnerRoute = backStackEntry.toRoute()
+            val viewModel: MockRunnerViewModel = viewModel(
+                factory = MockRunnerViewModel.provideFactory(
+                    attemptId = route.attemptId,
+                    attemptRepository = appContainer.mockAttemptRepository,
+                    getRemainingTimeUseCase = appContainer.getRemainingTimeUseCase,
+                    saveMockAnswerUseCase = com.azanahmed.cadreprep.feature.mockexam.domain.SaveMockAnswerUseCase(
+                        appContainer.mockAttemptRepository,
+                    ),
+                    clearMockAnswerUseCase = com.azanahmed.cadreprep.feature.mockexam.domain.ClearMockAnswerUseCase(
+                        appContainer.mockAttemptRepository,
+                    ),
+                    toggleMarkForReviewUseCase = com.azanahmed.cadreprep.feature.mockexam.domain.ToggleMarkForReviewUseCase(
+                        appContainer.mockAttemptRepository,
+                    ),
+                    submitMockAttemptUseCase = com.azanahmed.cadreprep.feature.mockexam.domain.SubmitMockAttemptUseCase(
+                        appContainer.mockAttemptRepository,
+                    ),
+                    autoSubmitExpiredAttemptUseCase = appContainer.autoSubmitExpiredAttemptUseCase,
+                    clock = appContainer.clock,
+                    dispatchers = appContainer.dispatchers,
+                ),
+            )
+            MockRunnerScreen(
+                viewModel = viewModel,
+                onNavigateToResult = { finalizedAttemptId ->
+                    navController.navigate(MockResultRoute(finalizedAttemptId)) {
+                        popUpTo<MockRunnerRoute> { inclusive = true }
+                    }
+                },
+                onExitForLater = { navController.popBackStack() },
+            )
+        }
+
+        composable<MockResultRoute> { backStackEntry ->
+            val route: MockResultRoute = backStackEntry.toRoute()
+            val viewModel: MockResultViewModel = viewModel(
+                factory = MockResultViewModel.provideFactory(
+                    attemptId = route.attemptId,
+                    attemptRepository = appContainer.mockAttemptRepository,
+                    directoryRepository = appContainer.directoryRepository,
+                    scoreMockAttemptUseCase = appContainer.scoreMockAttemptUseCase,
+                ),
+            )
+            MockResultScreen(
+                viewModel = viewModel,
+                onNavigateBack = { navController.popBackStack() },
+                onReviewAnswers = { targetAttemptId ->
+                    navController.navigate(MockReviewRoute(targetAttemptId))
+                },
+                onOpenHistory = {
+                    navController.navigate(MockHistoryRoute)
+                },
+                onDoneToHub = {
+                    val popped = navController.popBackStack(MocksRoute, inclusive = false)
+                    if (!popped) {
+                        navController.navigate(MocksRoute) {
+                            popUpTo(navController.graph.findStartDestination().id) {
+                                saveState = false
+                            }
+                            launchSingleTop = true
+                        }
+                    }
+                },
+            )
+        }
+
+        composable<MockReviewRoute> { backStackEntry ->
+            val route: MockReviewRoute = backStackEntry.toRoute()
+            val viewModel: MockReviewViewModel = viewModel(
+                factory = MockReviewViewModel.provideFactory(
+                    attemptId = route.attemptId,
+                    attemptRepository = appContainer.mockAttemptRepository,
+                    bookmarkRepository = appContainer.bookmarkRepository,
+                    questionReportRepository = appContainer.questionReportRepository,
+                ),
+            )
+            MockReviewScreen(
+                viewModel = viewModel,
+                onNavigateBack = { navController.popBackStack() },
+            )
+        }
+
+        composable<MockHistoryRoute> {
+            val viewModel: MockHistoryViewModel = viewModel(
+                factory = MockHistoryViewModel.provideFactory(
+                    attemptRepository = appContainer.mockAttemptRepository,
+                    autoSubmitExpiredAttemptUseCase = appContainer.autoSubmitExpiredAttemptUseCase,
+                ),
+            )
+            MockHistoryScreen(
+                viewModel = viewModel,
+                onNavigateBack = { navController.popBackStack() },
+                onResumeAttempt = { attemptId ->
+                    navController.navigate(MockRunnerRoute(attemptId))
+                },
+                onOpenResult = { attemptId ->
+                    navController.navigate(MockResultRoute(attemptId))
+                },
             )
         }
 

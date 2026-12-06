@@ -16,10 +16,12 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.Assignment
 import androidx.compose.material.icons.outlined.AutoStories
 import androidx.compose.material.icons.outlined.CalendarToday
 import androidx.compose.material.icons.outlined.PlayArrow
 import androidx.compose.material.icons.outlined.Settings
+import androidx.compose.material.icons.outlined.Timer
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
@@ -49,6 +51,10 @@ import com.azanahmed.cadreprep.core.designsystem.component.PrimaryActionButton
 import com.azanahmed.cadreprep.core.designsystem.component.ProgressIndicatorCard
 import com.azanahmed.cadreprep.core.designsystem.component.SecondaryActionButton
 import com.azanahmed.cadreprep.core.designsystem.component.SectionHeader
+import com.azanahmed.cadreprep.feature.mockexam.domain.MockAttemptStatus
+import com.azanahmed.cadreprep.feature.mockexam.presentation.formatBigDecimalCompact
+import com.azanahmed.cadreprep.feature.mockexam.presentation.formatCountdownMmSs
+import com.azanahmed.cadreprep.feature.mockexam.presentation.formatDurationHuman
 import com.azanahmed.cadreprep.feature.practice.formatDurationMs
 
 @OptIn(ExperimentalLayoutApi::class)
@@ -61,6 +67,9 @@ fun HomeScreen(
     onOpenPractice: () -> Unit,
     onResumeSession: (String) -> Unit,
     modifier: Modifier = Modifier,
+    onOpenMocks: () -> Unit = {},
+    onResumeMockAttempt: (String) -> Unit = {},
+    onOpenMockResult: (String) -> Unit = {},
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
 
@@ -136,6 +145,49 @@ fun HomeScreen(
                                         text = "Guest preparation workspace • Offline MCQ Practice active",
                                         style = MaterialTheme.typography.bodySmall,
                                         color = MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.85f),
+                                    )
+                                }
+                            }
+                        }
+                    }
+
+                    // Active mock attempt Resume card when IN_PROGRESS mock exists
+                    uiState.activeMockAttempt?.let { activeMock ->
+                        item {
+                            Card(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .testTag("home_resume_mock_card"),
+                                shape = MaterialTheme.shapes.large,
+                                colors = CardDefaults.cardColors(
+                                    containerColor = MaterialTheme.colorScheme.tertiaryContainer,
+                                ),
+                                border = BorderStroke(1.dp, MaterialTheme.colorScheme.tertiary),
+                            ) {
+                                Column(
+                                    modifier = Modifier.padding(18.dp),
+                                    verticalArrangement = Arrangement.spacedBy(10.dp),
+                                ) {
+                                    Text(
+                                        text = "Continue Mock Examination",
+                                        style = MaterialTheme.typography.labelLarge,
+                                        color = MaterialTheme.colorScheme.onTertiaryContainer,
+                                    )
+                                    Text(
+                                        text = activeMock.title,
+                                        style = MaterialTheme.typography.titleLarge,
+                                        color = MaterialTheme.colorScheme.onTertiaryContainer,
+                                    )
+                                    Text(
+                                        text = "Q${activeMock.currentQuestionIndex + 1}/${activeMock.totalQuestions} • ${formatCountdownMmSs(activeMock.lastKnownRemainingMs)} remaining",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onTertiaryContainer,
+                                    )
+                                    PrimaryActionButton(
+                                        text = "Resume Mock Exam",
+                                        leadingIcon = Icons.Outlined.Timer,
+                                        onClick = { onResumeMockAttempt(activeMock.attemptId) },
+                                        testTag = "home_resume_mock_button",
                                     )
                                 }
                             }
@@ -299,6 +351,97 @@ fun HomeScreen(
                                     modifier = Modifier.fillMaxWidth(),
                                     testTag = "home_open_directory_button",
                                 )
+                            }
+                        }
+                    }
+
+                    // 5b. Timed Mock Examinations shortcut card + Recent Mock Result
+                    item {
+                        Card(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .testTag("home_mocks_card"),
+                            shape = MaterialTheme.shapes.large,
+                            colors = CardDefaults.cardColors(
+                                containerColor = MaterialTheme.colorScheme.surface,
+                            ),
+                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                        ) {
+                            Column(
+                                modifier = Modifier.padding(18.dp),
+                                verticalArrangement = Arrangement.spacedBy(10.dp),
+                            ) {
+                                Text(
+                                    text = "Mock Examinations",
+                                    style = MaterialTheme.typography.labelLarge,
+                                    color = MaterialTheme.colorScheme.primary,
+                                )
+                                Text(
+                                    text = "Timed Competitive Exam Simulations",
+                                    style = MaterialTheme.typography.titleLarge,
+                                    color = MaterialTheme.colorScheme.onSurface,
+                                )
+                                Text(
+                                    text = "Configure duration, question count, negative marking rules, question palette, and post-exam answer review.",
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                                SecondaryActionButton(
+                                    text = "Open Mock Exams Hub",
+                                    leadingIcon = Icons.AutoMirrored.Outlined.Assignment,
+                                    onClick = onOpenMocks,
+                                    modifier = Modifier.fillMaxWidth(),
+                                    testTag = "home_start_mock_button",
+                                )
+                            }
+                        }
+                    }
+
+                    uiState.latestSubmittedMock?.let { recentMock ->
+                        item {
+                            Card(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .testTag("home_recent_mock_card"),
+                                shape = MaterialTheme.shapes.large,
+                                colors = CardDefaults.cardColors(
+                                    containerColor = MaterialTheme.colorScheme.surface,
+                                ),
+                                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                            ) {
+                                Column(
+                                    modifier = Modifier.padding(18.dp),
+                                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                                ) {
+                                    Text(
+                                        text = if (recentMock.status == MockAttemptStatus.AUTO_SUBMITTED) {
+                                            "Recent Mock Result • Auto-Submitted"
+                                        } else {
+                                            "Recent Mock Result"
+                                        },
+                                        style = MaterialTheme.typography.labelLarge,
+                                        color = MaterialTheme.colorScheme.secondary,
+                                    )
+                                    Text(
+                                        text = recentMock.title,
+                                        style = MaterialTheme.typography.titleMedium,
+                                        color = MaterialTheme.colorScheme.onSurface,
+                                    )
+                                    val netText = recentMock.rawScore?.let { formatBigDecimalCompact(it) } ?: "0"
+                                    val maxText = recentMock.maxScore?.let { formatBigDecimalCompact(it) } ?: "0"
+                                    val pctText = recentMock.percentageScore?.let { formatBigDecimalCompact(it) } ?: "0"
+                                    Text(
+                                        text = "Score: $netText / $maxText ($pctText%) • ${recentMock.totalQuestions} questions • ${formatDurationHuman(recentMock.timeUsedSeconds)}",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    )
+                                    SecondaryActionButton(
+                                        text = "View Result & Review",
+                                        onClick = { onOpenMockResult(recentMock.attemptId) },
+                                        modifier = Modifier.fillMaxWidth(),
+                                        testTag = "home_recent_mock_button",
+                                    )
+                                }
                             }
                         }
                     }

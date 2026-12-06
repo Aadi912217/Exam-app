@@ -8,6 +8,7 @@ import androidx.room.TypeConverters
 import com.azanahmed.cadreprep.core.database.converter.DatabaseConverters
 import com.azanahmed.cadreprep.core.database.dao.CatalogDao
 import com.azanahmed.cadreprep.core.database.dao.InteractionDao
+import com.azanahmed.cadreprep.core.database.dao.MockExamDao
 import com.azanahmed.cadreprep.core.database.dao.PracticeDao
 import com.azanahmed.cadreprep.core.database.dao.QuestionDao
 import com.azanahmed.cadreprep.core.database.dao.SeedMetadataDao
@@ -18,6 +19,13 @@ import com.azanahmed.cadreprep.core.database.entity.ExamEntity
 import com.azanahmed.cadreprep.core.database.entity.ExamFocusAreaEntity
 import com.azanahmed.cadreprep.core.database.entity.ExaminationAuthorityEntity
 import com.azanahmed.cadreprep.core.database.entity.InstalledContentMetadataEntity
+import com.azanahmed.cadreprep.core.database.entity.MockAttemptAnswerEntity
+import com.azanahmed.cadreprep.core.database.entity.MockAttemptQuestionEntity
+import com.azanahmed.cadreprep.core.database.entity.MockAttemptSectionEntity
+import com.azanahmed.cadreprep.core.database.entity.MockBlueprintEntity
+import com.azanahmed.cadreprep.core.database.entity.MockBlueprintSourceEntity
+import com.azanahmed.cadreprep.core.database.entity.MockExamAttemptEntity
+import com.azanahmed.cadreprep.core.database.entity.MockSectionEntity
 import com.azanahmed.cadreprep.core.database.entity.PracticeAnswerEntity
 import com.azanahmed.cadreprep.core.database.entity.PracticeSessionEntity
 import com.azanahmed.cadreprep.core.database.entity.PracticeSessionQuestionEntity
@@ -55,8 +63,15 @@ import com.azanahmed.cadreprep.core.database.migration.DatabaseMigrations
         QuestionReportEntity::class,
         SeedMetadataEntity::class,
         InstalledContentMetadataEntity::class,
+        MockBlueprintEntity::class,
+        MockBlueprintSourceEntity::class,
+        MockSectionEntity::class,
+        MockExamAttemptEntity::class,
+        MockAttemptSectionEntity::class,
+        MockAttemptQuestionEntity::class,
+        MockAttemptAnswerEntity::class,
     ],
-    version = 1,
+    version = 2,
     exportSchema = true,
 )
 @TypeConverters(DatabaseConverters::class)
@@ -66,6 +81,7 @@ abstract class CadrePrepDatabase : RoomDatabase() {
     abstract fun practiceDao(): PracticeDao
     abstract fun interactionDao(): InteractionDao
     abstract fun seedMetadataDao(): SeedMetadataDao
+    abstract fun mockExamDao(): MockExamDao
 
     companion object {
         const val DATABASE_NAME = "cadreprep.db"

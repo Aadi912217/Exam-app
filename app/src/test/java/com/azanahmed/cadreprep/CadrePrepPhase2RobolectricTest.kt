@@ -5,6 +5,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
@@ -99,8 +100,12 @@ class CadrePrepPhase2RobolectricTest {
 
         // Open Subject Practice Setup
         composeTestRule.onNodeWithTag("practice_mode_card_SUBJECT").performClick()
-        composeTestRule.waitForIdle()
-        composeTestRule.onNodeWithTag("practice_setup_screen").assertIsDisplayed()
+        composeTestRule.waitUntil(timeoutMillis = 5_000) {
+            runCatching {
+                composeTestRule.onNodeWithTag("start_practice_button").assertIsEnabled()
+                true
+            }.getOrDefault(false)
+        }
         composeTestRule.onNodeWithTag("start_practice_button").performClick()
 
         // Runner opens on Question 1 of 10

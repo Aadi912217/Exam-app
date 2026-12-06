@@ -14,6 +14,10 @@ import com.azanahmed.cadreprep.core.model.QuestionMappingType
 import com.azanahmed.cadreprep.core.model.QuestionReportReason
 import com.azanahmed.cadreprep.core.model.ReportLocalStatus
 import com.azanahmed.cadreprep.core.model.VerificationStatus
+import com.azanahmed.cadreprep.feature.mockexam.domain.MockAttemptStatus
+import com.azanahmed.cadreprep.feature.mockexam.domain.MockBlueprintPublicationStatus
+import com.azanahmed.cadreprep.feature.mockexam.domain.MockBlueprintType
+import com.azanahmed.cadreprep.feature.mockexam.domain.MockBlueprintVerificationStatus
 
 class DatabaseConverters {
 
@@ -114,4 +118,36 @@ class DatabaseConverters {
     fun toReportLocalStatus(value: String): ReportLocalStatus =
         runCatching { ReportLocalStatus.valueOf(value) }
             .getOrDefault(ReportLocalStatus.QUEUED_LOCAL)
+
+    @TypeConverter
+    fun fromMockBlueprintType(value: MockBlueprintType): String = value.name
+
+    @TypeConverter
+    fun toMockBlueprintType(value: String): MockBlueprintType =
+        runCatching { MockBlueprintType.valueOf(value) }
+            .getOrDefault(MockBlueprintType.CUSTOM_SIMULATION)
+
+    @TypeConverter
+    fun fromMockBlueprintVerificationStatus(value: MockBlueprintVerificationStatus): String = value.name
+
+    @TypeConverter
+    fun toMockBlueprintVerificationStatus(value: String): MockBlueprintVerificationStatus =
+        runCatching { MockBlueprintVerificationStatus.valueOf(value) }
+            .getOrDefault(MockBlueprintVerificationStatus.UNVERIFIED)
+
+    @TypeConverter
+    fun fromMockBlueprintPublicationStatus(value: MockBlueprintPublicationStatus): String = value.name
+
+    @TypeConverter
+    fun toMockBlueprintPublicationStatus(value: String): MockBlueprintPublicationStatus =
+        runCatching { MockBlueprintPublicationStatus.valueOf(value) }
+            .getOrDefault(MockBlueprintPublicationStatus.DRAFT)
+
+    @TypeConverter
+    fun fromMockAttemptStatus(value: MockAttemptStatus): String = value.name
+
+    @TypeConverter
+    fun toMockAttemptStatus(value: String): MockAttemptStatus =
+        runCatching { MockAttemptStatus.valueOf(value) }
+            .getOrDefault(MockAttemptStatus.IN_PROGRESS)
 }

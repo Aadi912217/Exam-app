@@ -129,11 +129,11 @@ class CadrePrepAppRobolectricTest {
         composeTestRule.onNodeWithTag("nav_item_practice").assertIsSelected()
         composeTestRule.onNodeWithTag("practice_hub_screen").assertIsDisplayed()
 
-        // Mocks placeholder
+        // Mocks Hub
         composeTestRule.onNodeWithTag("nav_item_mocks").performClick()
         composeTestRule.waitForIdle()
         composeTestRule.onNodeWithTag("nav_item_mocks").assertIsSelected()
-        composeTestRule.onNodeWithTag("mocks_placeholder_screen").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("mock_hub_screen").assertIsDisplayed()
 
         // Progress placeholder
         composeTestRule.onNodeWithTag("nav_item_progress").performClick()
