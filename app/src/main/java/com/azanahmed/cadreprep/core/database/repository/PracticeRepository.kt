@@ -1,15 +1,22 @@
 package com.azanahmed.cadreprep.core.database.repository
 
+import androidx.room.withTransaction
 import com.azanahmed.cadreprep.core.common.AppClock
 import com.azanahmed.cadreprep.core.common.AppDispatchers
+import com.azanahmed.cadreprep.core.common.KarachiTime
+import com.azanahmed.cadreprep.core.database.CadrePrepDatabase
 import com.azanahmed.cadreprep.core.database.dao.CatalogDao
+import com.azanahmed.cadreprep.core.database.dao.DailyChallengeDao
 import com.azanahmed.cadreprep.core.database.dao.InteractionDao
 import com.azanahmed.cadreprep.core.database.dao.PracticeDao
+import com.azanahmed.cadreprep.core.database.dao.ProgressDao
 import com.azanahmed.cadreprep.core.database.entity.PracticeAnswerEntity
 import com.azanahmed.cadreprep.core.database.entity.PracticeSessionEntity
 import com.azanahmed.cadreprep.core.database.entity.PracticeSessionQuestionEntity
 import com.azanahmed.cadreprep.core.database.entity.PracticeSessionSubjectFilterEntity
 import com.azanahmed.cadreprep.core.model.AttemptFilter
+import com.azanahmed.cadreprep.core.model.AttemptSourceType
+import com.azanahmed.cadreprep.core.model.DailyChallengeStatus
 import com.azanahmed.cadreprep.core.model.Difficulty
 import com.azanahmed.cadreprep.core.model.DifficultyFilter
 import com.azanahmed.cadreprep.core.model.FeedbackMode
@@ -20,11 +27,12 @@ import com.azanahmed.cadreprep.core.model.PracticeSession
 import com.azanahmed.cadreprep.core.model.PracticeSessionDetail
 import com.azanahmed.cadreprep.core.model.PracticeSessionStatus
 import com.azanahmed.cadreprep.core.model.PracticeSetupConfig
-import java.util.Calendar
 import java.util.UUID
 import kotlin.random.Random
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.emitAll
+import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.withContext
@@ -47,6 +55,13 @@ interface PracticeRepository {
     suspend fun createSession(config: PracticeSetupConfig): Result<PracticeSession>
 
     suspend fun createBookmarkedPracticeSession(
+        subjectId: String? = null,
+        feedbackMode: FeedbackMode = FeedbackMode.IMMEDIATE,
+    ): Result<PracticeSession>
+
+    suspend fun createMistakesRevisionSession(
+        questionIds: List<String>,
+        title: String = "Mistakes Revision",
         feedbackMode: FeedbackMode = FeedbackMode.IMMEDIATE,
     ): Result<PracticeSession>
 
@@ -58,6 +73,13 @@ interface PracticeRepository {
         currentQuestionIndex: Int,
         accumulatedTimeMs: Long,
     ): Result<PracticeAnswer>
+
+    suspend fun clearAnswer(
+        sessionId: String,
+        questionId: String,
+        currentQuestionIndex: Int,
+        accumulatedTimeMs: Long,
+    ): Result<Unit>
 
     suspend fun updateSessionProgress(
         sessionId: String,
@@ -72,10 +94,14 @@ interface PracticeRepository {
 }
 
 class RoomPracticeRepository(
+    private val database: CadrePrepDatabase,
     private val practiceDao: PracticeDao,
     private val catalogDao: CatalogDao,
     private val questionRepository: QuestionRepository,
     private val interactionDao: InteractionDao,
+    private val progressDao: ProgressDao,
+    private val dailyChallengeDao: DailyChallengeDao,
+    private val questionProgressRepository: QuestionProgressRepository,
     private val dispatchers: AppDispatchers,
     private val clock: AppClock,
     private val random: Random = Random.Default,
@@ -111,6 +137,7 @@ class RoomPracticeRepository(
                         completedAtEpochMs = entity.completedAtEpochMs,
                         accumulatedTimeMs = entity.accumulatedTimeMs,
                         lastActiveAtEpochMs = entity.lastActiveAtEpochMs,
+                        challengeDateKey = entity.challengeDateKey,
                     )
                 }
             }
@@ -150,11 +177,15 @@ class RoomPracticeRepository(
             }
         }.flowOn(dispatchers.io)
 
-    override fun observeTodayAnsweredCount(): Flow<Int> {
-        val startOfDayMs = startOfLocalDayEpochMs(clock.nowEpochMs())
-        return practiceDao.observeDistinctAnsweredTodayCount(startOfDayMs)
-            .flowOn(dispatchers.io)
-    }
+    override fun observeTodayAnsweredCount(): Flow<Int> = flow {
+        val dateKey = KarachiTime.dateKeyForEpochMs(clock.nowEpochMs())
+        emitAll(
+            progressDao.observeDistinctAnsweredForDateKey(
+                karachiDateKey = dateKey,
+                onlyVerifiedPublished = !questionRepository.isDebugContentAllowed,
+            ),
+        )
+    }.flowOn(dispatchers.io)
 
     override fun observeMatchingQuestionCount(config: PracticeSetupConfig): Flow<Int> {
         val resolved = resolveFilterParameters(config)
@@ -245,57 +276,57 @@ class RoomPracticeRepository(
         }
 
     override suspend fun createBookmarkedPracticeSession(
+        subjectId: String?,
         feedbackMode: FeedbackMode,
     ): Result<PracticeSession> = withContext(dispatchers.io) {
         runCatching {
             val bookmarkedIds = interactionDao.getBookmarkedQuestionIds()
             val visibleQuestions = questionRepository.getQuestionsByIds(bookmarkedIds)
+                .filter { subjectId == null || it.subjectId == subjectId }
             if (visibleQuestions.isEmpty()) {
                 throw NoMatchingQuestionsException(
                     "No eligible bookmarked questions are currently available.",
                 )
             }
             val selectedIds = visibleQuestions.map { it.questionId }.distinct()
-            val now = clock.nowEpochMs()
-            val sessionId = UUID.randomUUID().toString()
-
-            val sessionEntity = PracticeSessionEntity(
-                sessionId = sessionId,
-                practiceMode = PracticeMode.RANDOM,
-                feedbackMode = feedbackMode,
-                title = "Bookmarked Questions Practice",
-                filterTopicId = null,
-                filterExamId = null,
-                difficultyFilter = DifficultyFilter.MIXED,
-                attemptFilter = AttemptFilter.ALL,
-                currentQuestionIndex = 0,
-                status = PracticeSessionStatus.IN_PROGRESS,
-                totalQuestions = selectedIds.size,
-                correctCount = 0,
-                wrongCount = 0,
-                unansweredCount = selectedIds.size,
-                startedAtEpochMs = now,
-                completedAtEpochMs = null,
-                accumulatedTimeMs = 0L,
-                lastActiveAtEpochMs = now,
-            )
-
-            val sessionQuestions = selectedIds.mapIndexed { index, questionId ->
-                PracticeSessionQuestionEntity(
-                    sessionId = sessionId,
-                    orderIndex = index,
-                    questionId = questionId,
-                )
+            val title = if (subjectId != null) {
+                val subjectName = catalogDao.getSubjectById(subjectId)?.name ?: "Subject"
+                "Bookmarked Revision • $subjectName"
+            } else {
+                "Bookmarked Questions Practice"
             }
 
-            val created = practiceDao.createSessionWithQuestions(
-                session = sessionEntity,
-                subjectFilters = emptyList(),
-                sessionQuestions = sessionQuestions,
+            createDirectQuestionSession(
+                mode = PracticeMode.BOOKMARK_REVISION,
+                feedbackMode = feedbackMode,
+                title = title,
+                subjectIds = listOfNotNull(subjectId),
+                selectedIds = selectedIds,
             )
-            check(created) { "Failed to create bookmarked practice session." }
-            practiceDao.getSessionWithRelations(sessionId)?.toDomain()
-                ?: error("Created session not found.")
+        }
+    }
+
+    override suspend fun createMistakesRevisionSession(
+        questionIds: List<String>,
+        title: String,
+        feedbackMode: FeedbackMode,
+    ): Result<PracticeSession> = withContext(dispatchers.io) {
+        runCatching {
+            val distinctIds = questionIds.distinct()
+            val visibleQuestions = questionRepository.getQuestionsByIds(distinctIds)
+            if (visibleQuestions.isEmpty()) {
+                throw NoMatchingQuestionsException(
+                    "No eligible mistake questions are currently available for revision.",
+                )
+            }
+            val selectedIds = visibleQuestions.map { it.questionId }.distinct()
+            createDirectQuestionSession(
+                mode = PracticeMode.MISTAKES_REVISION,
+                feedbackMode = feedbackMode,
+                title = title,
+                subjectIds = emptyList(),
+                selectedIds = selectedIds,
+            )
         }
     }
 
@@ -314,20 +345,85 @@ class RoomPracticeRepository(
             require(validOption) { "Invalid optionId $selectedOptionId for $questionId." }
 
             val now = clock.nowEpochMs()
+            val safeDuration = answeringDurationMs.coerceAtLeast(0L)
+            val safeAccumulated = accumulatedTimeMs.coerceAtLeast(0L)
             val answerEntity = PracticeAnswerEntity(
                 sessionId = sessionId,
                 questionId = questionId,
                 selectedOptionId = selectedOptionId,
                 isCorrect = selectedOptionId == question.correctOptionId,
-                answeringDurationMs = answeringDurationMs.coerceAtLeast(0L),
+                answeringDurationMs = safeDuration,
                 answeredAtEpochMs = now,
             )
-            practiceDao.saveAnswerAndUpdateSession(
-                answer = answerEntity,
-                currentIndex = currentQuestionIndex,
-                accumulatedTimeMs = accumulatedTimeMs.coerceAtLeast(0L),
-            )
+
+            database.withTransaction {
+                val existing = practiceDao.getSessionEntity(sessionId)
+                    ?: error("Session $sessionId not found.")
+                if (existing.status == PracticeSessionStatus.IN_PROGRESS) {
+                    practiceDao.saveAnswerAndUpdateSession(
+                        answer = answerEntity,
+                        currentIndex = currentQuestionIndex,
+                        accumulatedTimeMs = safeAccumulated,
+                    )
+                    val sourceType = if (existing.practiceMode == PracticeMode.DAILY_CHALLENGE || existing.challengeDateKey != null) {
+                        AttemptSourceType.DAILY_CHALLENGE
+                    } else {
+                        AttemptSourceType.PRACTICE
+                    }
+                    questionProgressRepository.recordAttemptInsideTransaction(
+                        QuestionAttemptInput(
+                            sourceType = sourceType,
+                            sourceId = sessionId,
+                            question = question,
+                            selectedOptionId = selectedOptionId,
+                            answeringDurationMs = safeDuration,
+                            answeredAtEpochMs = now,
+                            isMistakeRevision = existing.practiceMode == PracticeMode.MISTAKES_REVISION,
+                        ),
+                    )
+                    syncDailyChallengeProgressInsideTransaction(sessionId, completedAtEpochMs = null)
+                }
+            }
             answerEntity.toDomain()
+        }
+    }
+
+    override suspend fun clearAnswer(
+        sessionId: String,
+        questionId: String,
+        currentQuestionIndex: Int,
+        accumulatedTimeMs: Long,
+    ): Result<Unit> = withContext(dispatchers.io) {
+        runCatching {
+            val now = clock.nowEpochMs()
+            val safeAccumulated = accumulatedTimeMs.coerceAtLeast(0L)
+            database.withTransaction {
+                val existing = practiceDao.getSessionEntity(sessionId)
+                    ?: error("Session $sessionId not found.")
+                if (existing.status != PracticeSessionStatus.IN_PROGRESS) return@withTransaction
+                if (existing.feedbackMode == FeedbackMode.IMMEDIATE) {
+                    throw IllegalStateException("Cannot clear locked answer in immediate feedback mode.")
+                }
+
+                practiceDao.clearAnswerAndUpdateSession(
+                    sessionId = sessionId,
+                    questionId = questionId,
+                    currentIndex = currentQuestionIndex,
+                    accumulatedTimeMs = safeAccumulated,
+                    nowEpochMs = now,
+                )
+                val sourceType = if (existing.practiceMode == PracticeMode.DAILY_CHALLENGE || existing.challengeDateKey != null) {
+                    AttemptSourceType.DAILY_CHALLENGE
+                } else {
+                    AttemptSourceType.PRACTICE
+                }
+                questionProgressRepository.deleteAttemptInsideTransaction(
+                    sourceType = sourceType,
+                    sourceId = sessionId,
+                    questionId = questionId,
+                )
+                syncDailyChallengeProgressInsideTransaction(sessionId, completedAtEpochMs = null)
+            }
         }
     }
 
@@ -337,12 +433,17 @@ class RoomPracticeRepository(
         accumulatedTimeMs: Long,
     ) {
         withContext(dispatchers.io) {
-            practiceDao.updateSessionPositionAndTime(
-                sessionId = sessionId,
-                currentIndex = currentQuestionIndex.coerceAtLeast(0),
-                accumulatedTimeMs = accumulatedTimeMs.coerceAtLeast(0L),
-                lastActiveAtEpochMs = clock.nowEpochMs(),
-            )
+            val now = clock.nowEpochMs()
+            val safeTime = accumulatedTimeMs.coerceAtLeast(0L)
+            database.withTransaction {
+                practiceDao.updateSessionPositionAndTime(
+                    sessionId = sessionId,
+                    currentIndex = currentQuestionIndex.coerceAtLeast(0),
+                    accumulatedTimeMs = safeTime,
+                    lastActiveAtEpochMs = now,
+                )
+                syncDailyChallengeProgressInsideTransaction(sessionId, completedAtEpochMs = null)
+            }
         }
     }
 
@@ -351,14 +452,96 @@ class RoomPracticeRepository(
         accumulatedTimeMs: Long,
     ): Result<PracticeSession> = withContext(dispatchers.io) {
         runCatching {
-            practiceDao.completeSessionIdempotently(
-                sessionId = sessionId,
-                completedAtEpochMs = clock.nowEpochMs(),
-                accumulatedTimeMs = accumulatedTimeMs.coerceAtLeast(0L),
-            )
+            val now = clock.nowEpochMs()
+            val safeTime = accumulatedTimeMs.coerceAtLeast(0L)
+            database.withTransaction {
+                practiceDao.completeSessionIdempotently(
+                    sessionId = sessionId,
+                    completedAtEpochMs = now,
+                    accumulatedTimeMs = safeTime,
+                )
+                syncDailyChallengeProgressInsideTransaction(sessionId, completedAtEpochMs = now)
+            }
             practiceDao.getSessionWithRelations(sessionId)?.toDomain()
                 ?: error("Session $sessionId not found.")
         }
+    }
+
+    private suspend fun createDirectQuestionSession(
+        mode: PracticeMode,
+        feedbackMode: FeedbackMode,
+        title: String,
+        subjectIds: List<String>,
+        selectedIds: List<String>,
+    ): PracticeSession {
+        val now = clock.nowEpochMs()
+        val sessionId = UUID.randomUUID().toString()
+        val sessionEntity = PracticeSessionEntity(
+            sessionId = sessionId,
+            practiceMode = mode,
+            feedbackMode = feedbackMode,
+            title = title,
+            filterTopicId = null,
+            filterExamId = null,
+            difficultyFilter = DifficultyFilter.MIXED,
+            attemptFilter = AttemptFilter.ALL,
+            currentQuestionIndex = 0,
+            status = PracticeSessionStatus.IN_PROGRESS,
+            totalQuestions = selectedIds.size,
+            correctCount = 0,
+            wrongCount = 0,
+            unansweredCount = selectedIds.size,
+            startedAtEpochMs = now,
+            completedAtEpochMs = null,
+            accumulatedTimeMs = 0L,
+            lastActiveAtEpochMs = now,
+        )
+        val filters = subjectIds.distinct().map { subjectId ->
+            PracticeSessionSubjectFilterEntity(sessionId = sessionId, subjectId = subjectId)
+        }
+        val sessionQuestions = selectedIds.mapIndexed { index, questionId ->
+            PracticeSessionQuestionEntity(
+                sessionId = sessionId,
+                orderIndex = index,
+                questionId = questionId,
+            )
+        }
+        val created = practiceDao.createSessionWithQuestions(
+            session = sessionEntity,
+            subjectFilters = filters,
+            sessionQuestions = sessionQuestions,
+        )
+        check(created) { "Failed to create practice session." }
+        return practiceDao.getSessionWithRelations(sessionId)?.toDomain()
+            ?: error("Created session not found.")
+    }
+
+    private suspend fun syncDailyChallengeProgressInsideTransaction(
+        sessionId: String,
+        completedAtEpochMs: Long?,
+    ) {
+        val session = practiceDao.getSessionEntity(sessionId) ?: return
+        val dateKey = session.challengeDateKey ?: return
+        val existingChallenge = dailyChallengeDao.getChallengeWithQuestions(dateKey)?.challenge ?: return
+
+        val isCompleted = session.status == PracticeSessionStatus.COMPLETED || completedAtEpochMs != null
+        val targetStatus = if (isCompleted) {
+            DailyChallengeStatus.COMPLETED
+        } else {
+            DailyChallengeStatus.IN_PROGRESS
+        }
+        val finalCompletedAt = existingChallenge.completedAtEpochMs
+            ?: session.completedAtEpochMs
+            ?: completedAtEpochMs
+        dailyChallengeDao.updateChallengeStats(
+            dateKey = dateKey,
+            status = targetStatus,
+            correctCount = session.correctCount,
+            wrongCount = session.wrongCount,
+            unansweredCount = session.unansweredCount,
+            durationMs = session.accumulatedTimeMs,
+            completedAtEpochMs = if (targetStatus == DailyChallengeStatus.COMPLETED) finalCompletedAt else null,
+        )
     }
 
     private data class ResolvedFilterParams(
@@ -400,6 +583,15 @@ class RoomPracticeRepository(
                 difficulty = config.difficultyFilter.toDifficultyOrNull(),
                 examId = config.selectedExamProfileId,
             )
+            PracticeMode.MISTAKES_REVISION,
+            PracticeMode.BOOKMARK_REVISION,
+            PracticeMode.DAILY_CHALLENGE,
+            -> ResolvedFilterParams(
+                subjectIds = config.selectedSubjectIds,
+                topicId = config.selectedTopicId,
+                difficulty = config.difficultyFilter.toDifficultyOrNull(),
+                examId = config.selectedExamProfileId,
+            )
         }
 
     private suspend fun buildSessionTitle(config: PracticeSetupConfig): String =
@@ -431,6 +623,9 @@ class RoomPracticeRepository(
                 }
                 examTitle ?: "Exam-Specific Prep"
             }
+            PracticeMode.MISTAKES_REVISION -> "Mistakes Revision"
+            PracticeMode.BOOKMARK_REVISION -> "Bookmarked Questions Practice"
+            PracticeMode.DAILY_CHALLENGE -> "Daily Challenge"
         }
 
     private fun DifficultyFilter.toDifficultyOrNull(): Difficulty? = when (this) {
@@ -438,16 +633,5 @@ class RoomPracticeRepository(
         DifficultyFilter.EASY -> Difficulty.EASY
         DifficultyFilter.MEDIUM -> Difficulty.MEDIUM
         DifficultyFilter.HARD -> Difficulty.HARD
-    }
-
-    private fun startOfLocalDayEpochMs(nowEpochMs: Long): Long {
-        val cal = Calendar.getInstance().apply {
-            timeInMillis = nowEpochMs
-            set(Calendar.HOUR_OF_DAY, 0)
-            set(Calendar.MINUTE, 0)
-            set(Calendar.SECOND, 0)
-            set(Calendar.MILLISECOND, 0)
-        }
-        return cal.timeInMillis
     }
 }

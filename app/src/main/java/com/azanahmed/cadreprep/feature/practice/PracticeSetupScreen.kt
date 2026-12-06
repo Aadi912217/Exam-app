@@ -134,7 +134,7 @@ fun PracticeSetupScreen(
                     }
                     item {
                         LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            items(PracticeMode.entries) { mode ->
+                            items(PracticeMode.STANDARD_SETUP_MODES) { mode ->
                                 SelectionChip(
                                     label = mode.title,
                                     selected = config.mode == mode,
@@ -196,7 +196,13 @@ fun PracticeSetupScreen(
                         SectionHeader(
                             title = when (config.mode) {
                                 PracticeMode.SUBJECT, PracticeMode.TOPIC -> "Select Subject"
-                                PracticeMode.RANDOM, PracticeMode.DIFFICULTY, PracticeMode.EXAM -> "Filter Subjects (Optional)"
+                                PracticeMode.RANDOM,
+                                PracticeMode.DIFFICULTY,
+                                PracticeMode.EXAM,
+                                PracticeMode.MISTAKES_REVISION,
+                                PracticeMode.BOOKMARK_REVISION,
+                                PracticeMode.DAILY_CHALLENGE,
+                                -> "Filter Subjects (Optional)"
                             },
                             subtitle = if (config.mode == PracticeMode.RANDOM || config.mode == PracticeMode.DIFFICULTY || config.mode == PracticeMode.EXAM) {
                                 "Leave unselected to include all subjects"

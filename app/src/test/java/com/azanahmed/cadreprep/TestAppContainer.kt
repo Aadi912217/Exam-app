@@ -12,17 +12,25 @@ import com.azanahmed.cadreprep.core.data.DirectoryRepository
 import com.azanahmed.cadreprep.core.database.CadrePrepDatabase
 import com.azanahmed.cadreprep.core.database.repository.BookmarkRepository
 import com.azanahmed.cadreprep.core.database.repository.PracticeRepository
+import com.azanahmed.cadreprep.core.database.repository.QuestionProgressRepository
 import com.azanahmed.cadreprep.core.database.repository.QuestionReportRepository
 import com.azanahmed.cadreprep.core.database.repository.QuestionRepository
 import com.azanahmed.cadreprep.core.database.repository.RoomBookmarkRepository
 import com.azanahmed.cadreprep.core.database.repository.RoomCatalogRepository
 import com.azanahmed.cadreprep.core.database.repository.RoomPracticeRepository
+import com.azanahmed.cadreprep.core.database.repository.RoomQuestionProgressRepository
 import com.azanahmed.cadreprep.core.database.repository.RoomQuestionReportRepository
 import com.azanahmed.cadreprep.core.database.repository.RoomQuestionRepository
 import com.azanahmed.cadreprep.core.database.seed.SeedImporter
 import com.azanahmed.cadreprep.core.datastore.DataStorePreferencesRepository
 import com.azanahmed.cadreprep.core.datastore.PreferencesRepository
 import com.azanahmed.cadreprep.core.di.AppContainer
+import com.azanahmed.cadreprep.core.domain.RebuildUserProgressUseCase
+import com.azanahmed.cadreprep.core.domain.RecordQuestionAttemptUseCase
+import com.azanahmed.cadreprep.feature.analytics.data.AnalyticsRepository
+import com.azanahmed.cadreprep.feature.analytics.data.RoomAnalyticsRepository
+import com.azanahmed.cadreprep.feature.dailychallenge.data.DailyChallengeRepository
+import com.azanahmed.cadreprep.feature.dailychallenge.data.RoomDailyChallengeRepository
 import com.azanahmed.cadreprep.feature.mockexam.data.RoomMockAttemptRepository
 import com.azanahmed.cadreprep.feature.mockexam.data.RoomMockBlueprintRepository
 import com.azanahmed.cadreprep.feature.mockexam.domain.AutoSubmitExpiredAttemptUseCase
@@ -32,6 +40,9 @@ import com.azanahmed.cadreprep.feature.mockexam.domain.MockBlueprintRepository
 import com.azanahmed.cadreprep.feature.mockexam.domain.RestoreActiveMockAttemptUseCase
 import com.azanahmed.cadreprep.feature.mockexam.domain.ScoreMockAttemptUseCase
 import com.azanahmed.cadreprep.feature.mockexam.domain.StartMockAttemptUseCase
+import com.azanahmed.cadreprep.feature.revision.data.RoomRevisionRepository
+import com.azanahmed.cadreprep.feature.revision.domain.RevisionRepository
+import com.azanahmed.cadreprep.feature.revision.domain.StartMistakesRevisionUseCase
 import java.io.File
 import kotlin.random.Random
 import kotlinx.coroutines.CoroutineScope
@@ -119,12 +130,30 @@ class TestAppContainer(
             isDebugContentAllowed = isDebugContentAllowed,
         )
 
+    override val questionProgressRepository: QuestionProgressRepository =
+        RoomQuestionProgressRepository(
+            database = database,
+            progressDao = database.progressDao(),
+            dispatchers = dispatchers,
+            clock = clock,
+        )
+
+    override val recordQuestionAttemptUseCase: RecordQuestionAttemptUseCase =
+        RecordQuestionAttemptUseCase(questionProgressRepository)
+
+    override val rebuildUserProgressUseCase: RebuildUserProgressUseCase =
+        RebuildUserProgressUseCase(questionProgressRepository)
+
     override val practiceRepository: PracticeRepository =
         RoomPracticeRepository(
+            database = database,
             practiceDao = database.practiceDao(),
             catalogDao = database.catalogDao(),
             questionRepository = questionRepository,
             interactionDao = database.interactionDao(),
+            progressDao = database.progressDao(),
+            dailyChallengeDao = database.dailyChallengeDao(),
+            questionProgressRepository = questionProgressRepository,
             dispatchers = dispatchers,
             clock = clock,
             random = random,
@@ -141,6 +170,41 @@ class TestAppContainer(
     override val questionReportRepository: QuestionReportRepository =
         RoomQuestionReportRepository(
             interactionDao = database.interactionDao(),
+            dispatchers = dispatchers,
+            clock = clock,
+        )
+
+    override val revisionRepository: RevisionRepository =
+        RoomRevisionRepository(
+            revisionDao = database.revisionDao(),
+            questionRepository = questionRepository,
+            dispatchers = dispatchers,
+        )
+
+    override val startMistakesRevisionUseCase: StartMistakesRevisionUseCase =
+        StartMistakesRevisionUseCase(
+            revisionRepository = revisionRepository,
+            practiceRepository = practiceRepository,
+        )
+
+    override val analyticsRepository: AnalyticsRepository =
+        RoomAnalyticsRepository(
+            analyticsDao = database.analyticsDao(),
+            revisionDao = database.revisionDao(),
+            dailyChallengeDao = database.dailyChallengeDao(),
+            questionRepository = questionRepository,
+            dispatchers = dispatchers,
+            clock = clock,
+        )
+
+    override val dailyChallengeRepository: DailyChallengeRepository =
+        RoomDailyChallengeRepository(
+            database = database,
+            dailyChallengeDao = database.dailyChallengeDao(),
+            practiceDao = database.practiceDao(),
+            catalogDao = database.catalogDao(),
+            questionRepository = questionRepository,
+            seedImporter = seedImporter,
             dispatchers = dispatchers,
             clock = clock,
         )
@@ -164,6 +228,7 @@ class TestAppContainer(
             mockExamDao = database.mockExamDao(),
             questionRepository = questionRepository,
             interactionDao = database.interactionDao(),
+            questionProgressRepository = questionProgressRepository,
             seedImporter = seedImporter,
             dispatchers = dispatchers,
             clock = clock,

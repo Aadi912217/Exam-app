@@ -16,4 +16,8 @@
     <string name="mock_debug_simulation_notice">Development simulation — questions pending independent editorial review. This is not an official examination paper.</string>
     <string name="mock_release_empty_notice">No verified examination questions are published for this build yet. Mock simulations will activate once independently verified question packs are published.</string>
     <string name="mock_honest_result_notice">Mock results are for personal self-assessment only and do not represent official merit rankings, percentiles, or examination certification.</string>
+    <string name="analytics_screen_title">Progress &amp; Analytics</string>
+    <string name="mistakes_screen_title">Mistakes &amp; Revision</string>
+    <string name="daily_challenge_title">Daily Challenge</string>
+    <string name="daily_challenge_unavailable_notice">Daily Challenge requires at least 10 eligible non-expired questions.</string>
 </resources>

@@ -22,8 +22,10 @@ import androidx.compose.material.icons.outlined.History
 import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.PlayArrow
 import androidx.compose.material.icons.outlined.Quiz
+import androidx.compose.material.icons.outlined.Replay
 import androidx.compose.material.icons.outlined.School
 import androidx.compose.material.icons.outlined.Shuffle
+import androidx.compose.material.icons.outlined.Today
 import androidx.compose.material.icons.outlined.Topic
 import androidx.compose.material.icons.outlined.Tune
 import androidx.compose.material3.Card
@@ -60,6 +62,7 @@ fun PracticeHubScreen(
     onOpenBookmarks: () -> Unit,
     onOpenHistory: () -> Unit,
     modifier: Modifier = Modifier,
+    onOpenMistakes: () -> Unit = {},
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
 
@@ -204,13 +207,23 @@ fun PracticeHubScreen(
                     }
 
                     item {
+                        SecondaryActionButton(
+                            text = "Mistakes & Revision Queue",
+                            leadingIcon = Icons.Outlined.Replay,
+                            onClick = onOpenMistakes,
+                            modifier = Modifier.fillMaxWidth(),
+                            testTag = "practice_hub_mistakes_button",
+                        )
+                    }
+
+                    item {
                         SectionHeader(
                             title = "Practice Modes",
                             subtitle = "Choose how you want to drill offline MCQs",
                         )
                     }
 
-                    items(PracticeMode.entries, key = { it.name }) { mode ->
+                    items(PracticeMode.STANDARD_SETUP_MODES, key = { it.name }) { mode ->
                         PracticeModeCard(
                             mode = mode,
                             onClick = { onOpenSetup(mode, null, null) },
@@ -251,6 +264,9 @@ private fun PracticeModeCard(
         PracticeMode.RANDOM -> Icons.Outlined.Shuffle
         PracticeMode.DIFFICULTY -> Icons.Outlined.Tune
         PracticeMode.EXAM -> Icons.Outlined.School
+        PracticeMode.MISTAKES_REVISION -> Icons.Outlined.Replay
+        PracticeMode.BOOKMARK_REVISION -> Icons.Outlined.BookmarkBorder
+        PracticeMode.DAILY_CHALLENGE -> Icons.Outlined.Today
     }
 
     Card(

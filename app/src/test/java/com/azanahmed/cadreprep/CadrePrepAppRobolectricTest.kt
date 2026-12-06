@@ -135,14 +135,16 @@ class CadrePrepAppRobolectricTest {
         composeTestRule.onNodeWithTag("nav_item_mocks").assertIsSelected()
         composeTestRule.onNodeWithTag("mock_hub_screen").assertIsDisplayed()
 
-        // Progress placeholder
+        // Progress / Analytics Overview
         composeTestRule.onNodeWithTag("nav_item_progress").performClick()
-        composeTestRule.waitForIdle()
+        composeTestRule.waitUntil(5_000) {
+            composeTestRule.onAllNodesWithTag("analytics_overview_screen").fetchSemanticsNodes().isNotEmpty()
+        }
         composeTestRule.onNodeWithTag("nav_item_progress").assertIsSelected()
-        composeTestRule.onNodeWithTag("progress_placeholder_screen").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("analytics_overview_screen").assertIsDisplayed()
 
-        // Back to Exams via CTA button
-        composeTestRule.onNodeWithTag("placeholder_progress_to_exams_button").performClick()
+        // Navigate to Exams tab
+        composeTestRule.onNodeWithTag("nav_item_exams").performClick()
         composeTestRule.waitForIdle()
         composeTestRule.onNodeWithTag("nav_item_exams").assertIsSelected()
         composeTestRule.onNodeWithTag("directory_search_input").assertIsDisplayed()

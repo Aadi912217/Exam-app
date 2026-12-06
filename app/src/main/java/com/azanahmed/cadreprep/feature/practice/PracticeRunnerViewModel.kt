@@ -155,6 +155,24 @@ class PracticeRunnerViewModel(
         }
     }
 
+    fun clearCurrentAnswer() {
+        val state = _uiState.value
+        val session = state.session ?: return
+        val item = state.currentItem ?: return
+        if (session.status != PracticeSessionStatus.IN_PROGRESS) return
+        if (session.feedbackMode != FeedbackMode.CHECK_AT_END || item.answer == null) return
+
+        val elapsed = currentElapsedMs()
+        viewModelScope.launch {
+            practiceRepository.clearAnswer(
+                sessionId = sessionId,
+                questionId = item.question.questionId,
+                currentQuestionIndex = state.currentIndex,
+                accumulatedTimeMs = elapsed,
+            )
+        }
+    }
+
     fun nextQuestion() {
         val state = _uiState.value
         if (state.currentIndex >= state.items.lastIndex) return

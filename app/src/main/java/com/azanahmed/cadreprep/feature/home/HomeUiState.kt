@@ -3,6 +3,10 @@ package com.azanahmed.cadreprep.feature.home
 import com.azanahmed.cadreprep.core.model.DailyStudyGoal
 import com.azanahmed.cadreprep.core.model.ExaminationAuthority
 import com.azanahmed.cadreprep.core.model.PracticeSession
+import com.azanahmed.cadreprep.feature.analytics.domain.HomeProgressSummary
+import com.azanahmed.cadreprep.feature.analytics.domain.RecommendedPractice
+import com.azanahmed.cadreprep.feature.dailychallenge.domain.DailyChallengeSummary
+import com.azanahmed.cadreprep.feature.dailychallenge.domain.StreakSummary
 import com.azanahmed.cadreprep.feature.mockexam.domain.MockExamAttempt
 
 data class HomeUiState(
@@ -16,5 +20,10 @@ data class HomeUiState(
     val availableQuestionCount: Int = 0,
     val activeMockAttempt: MockExamAttempt? = null,
     val latestSubmittedMock: MockExamAttempt? = null,
+    val latestCompletedPractice: PracticeSession? = null,
+    val dailyChallenge: DailyChallengeSummary? = null,
+    val streak: StreakSummary = StreakSummary(),
+    val progressSummary: HomeProgressSummary = HomeProgressSummary(),
+    val recommendedPractice: RecommendedPractice? = null,
     val isDebugContentAllowed: Boolean = false,
 )

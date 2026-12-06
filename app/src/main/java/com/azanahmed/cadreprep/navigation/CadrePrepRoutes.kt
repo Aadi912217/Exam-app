@@ -78,4 +78,18 @@ data object MockHistoryRoute : CadrePrepRoute
 data object ProgressRoute : CadrePrepRoute
 
 @Serializable
+data class MistakesHubRoute(
+    val subjectId: String? = null,
+    val topicId: String? = null,
+) : CadrePrepRoute
+
+@Serializable
+data class SubjectAnalyticsRoute(
+    val subjectId: String,
+) : CadrePrepRoute
+
+@Serializable
+data object DailyChallengeRoute : CadrePrepRoute
+
+@Serializable
 data object SettingsRoute : CadrePrepRoute

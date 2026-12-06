@@ -1,6 +1,6 @@
 # Phased Development Roadmap — CadrePrep
 
-**Document Status:** Phase 2 Completed (Awaiting Approval to Begin Phase 3)  
+**Document Status:** Phase 4 Completed (Phases 0–4 Verified Complete; Ready for Phase 5 Approval)  
 **Rule:** Phases execute sequentially respecting hard technical dependencies. No premature implementation of future-phase features (e.g., monetization or AI before core offline preparation is solid).
 
 ---
@@ -8,10 +8,10 @@
 ## Roadmap Overview
 - **Phase 0:** Product definition and architecture *(Completed)*
 - **Phase 1:** Application foundation, design system and navigation *(Completed — `com.azanahmed.cadreprep`)*
-- **Phase 2:** Question bank and practice engine *(Completed — Offline Room + 5-mode Practice Engine)*
-- **Phase 3:** Mock examination engine *(Pending Approval)*
-- **Phase 4:** Performance analytics and revision
-- **Phase 5:** Firebase integration and offline synchronisation
+- **Phase 2:** Question bank and practice engine *(Completed — Offline Room v1 + 5-mode Practice Engine)*
+- **Phase 3:** Mock examination engine *(Completed — Room v2 + Timed Simulation & `BigDecimal` Scoring)*
+- **Phase 4:** Performance analytics and revision *(Completed — Room v3 + Progress Pipeline, Mistakes & Revision, Canvas Analytics, PKT Daily Challenge)*
+- **Phase 5:** Firebase integration and offline synchronisation *(Pending Approval)*
 - **Phase 6:** AI tutoring and intelligent recommendations
 - **Phase 7:** Administration system and monetization
 - **Phase 8:** Testing, security, privacy and Play Store release
@@ -57,36 +57,29 @@
 
 ---
 
-## Phase 3: Mock Examination Engine
+## Phase 3: Mock Examination Engine *(Completed)*
 - **Objectives:** Deliver the realistic, configurable, distraction-free Mock Examination simulation engine supporting independent marking/negative-marking rules per exam.
-- **Features:**
-  - Mock Exam Hub & Pre-Exam Briefing (duration, question count, section rules, explicit negative-marking rules from `ExamConfiguration`, self-assessment disclaimer).
-  - Distraction-free Mock Runner: persistent countdown timer, section navigation, Question Palette grid (`Unvisited`, `Answered`, `Marked`, `Answered & Marked`), Clear Answer, `BackHandler` exit guard.
-  - Manual submission confirmation & automatic timeout submission.
-  - Pure-Kotlin Scoring Engine supporting positive marks, configurable negative marking, unattempted marks, and section-wise breakdowns.
-  - Detailed Post-Mock Solution Review (filter by `All`, `Incorrect`, `Skipped`, `Correct`, `Marked`) + attempt history.
-- **Dependencies:** Phase 2 Room question bank & `ExamConfiguration` models, curated blueprint Mock Exams in starter/local packs.
-- **Deliverables:** `feature/mockexam`, `ScoreMockAttemptUseCase`, Mock Runner & Review UIs.
-- **Technical Risks:** Timer drift or lost answers during backgrounding/OS kill (mitigated by elapsed-time wall-clock + Room checkpointing every answer and timer interval).
-- **Testing Requirements:** Pure JVM unit tests for scoring edge cases (zero negative marking vs `-0.25` negative marking, boundary `00:00` auto-submit, section math); Robolectric CUJ tests for full mock flow & process-death recovery.
-- **Acceptance Criteria:** Accurate deterministic scoring across distinct exam configs; zero lost answers on background/kill; smooth scrolling on 100-question palette & review lists.
-- **Explicit Exclusions:** Performance analytics dashboard, Daily Challenge streaks, Cloud sync, AI, Monetization.
+- **Delivered Features:**
+  - Mock Exam Hub & Pre-Exam Briefing with transparent *"Pattern Unverified"* notices across all 6 authorities whenever no `OFFICIAL_VERIFIED + PUBLISHED` blueprint exists, plus full Custom Mock configuration.
+  - Fullscreen Mock Runner (`MockRunnerScreen`), Question Palette grid (`200+` items), `Mark for Review`, `Clear Answer` (preserving review marks), tamper/reboot-resistant countdown recovery (`ClockRecoveryPolicy`), and background/cold-start `AUTO_SUBMITTED` expiry sweep.
+  - Pure-Kotlin exact `BigDecimal` scoring (`ScoreMockAttemptUseCase`), section-wise breakdown, post-mock Answer Review, Mock History, and Home active/recent mock cards.
+- **Actual Deliverables:** Room `CadrePrepDatabase` v2 (`MIGRATION_1_2`, `2.json`, 7 mock tables), `feature/mockexam`, updated `HomeViewModel`/`HomeScreen`/`CadrePrepNavHost`, `docs/PHASE_3_IMPLEMENTATION_REPORT.md`.
+- **Verification Results:** `gradle :app:testDebugUnitTest` (`45/45` passing), `compile_applet`, `compileReleaseKotlin`, `lintDebug` (`0` errors), and release asset isolation verified.
+- **Explicit Exclusions (Preserved):** Performance analytics dashboard, Daily Challenge streaks, Cloud sync, AI, Monetization.
 
 ---
 
-## Phase 4: Performance Analytics, Mistakes & Revision, and Daily Challenge
+## Phase 4: Performance Analytics, Mistakes & Revision, and Daily Challenge *(Completed)*
 - **Objectives:** Close the learning loop with actionable performance insights, automated mistake capture, structured revision drills, and Daily Challenge streaks.
-- **Features:**
-  - `user_progress` ledger updated automatically on every Practice, Mock, and Daily Challenge answer.
-  - Mistakes & Bookmarks Hub: view incorrect questions, filter by subject, launch "Retry Mistakes" and "Retry Bookmarks" drills, track consecutive mastery clearing.
-  - Performance Analytics Dashboard: overall accuracy, attempted count, avg answering speed, subject & topic breakdown, progress-over-time charts (`Vico` or `Compose-Charts` vetted via `dependency-advisor`), deterministic Weak-Topic detector + 1-tap drill CTA.
-  - Home Dashboard upgrades: Daily Study Goal progress ring, Daily Challenge card, streak counter, Recent Activity, Recommended Practice.
-- **Dependencies:** Phase 2 & Phase 3 attempt/session pipelines.
-- **Deliverables:** `feature/analytics`, `feature/revision`, Daily Challenge engine, Weak-Topic scoring algorithm.
-- **Technical Risks:** Expensive Room aggregate queries lagging UI on large attempt histories (mitigated by pre-aggregated `user_progress` table + SQL indexes + `Flow` on `Dispatchers.IO`).
-- **Testing Requirements:** Unit tests for weak-topic ranking, streak timezone/date rollovers (PKT), and mistake mastery clearing; Robolectric UI tests for Analytics & Revision flows.
-- **Acceptance Criteria:** Incorrect answers automatically enter Revision; retrying correctly updates mastery and analytics trends accurately in real time without UI jank.
-- **Explicit Exclusions:** Firebase cloud sync, downloadable remote content packs, AI Tutor, Monetization.
+- **Delivered Features:**
+  - Room v3 (`MIGRATION_2_3`, `3.json`) adding `question_attempt_events`, `user_progress`, `daily_challenges`, `daily_challenge_questions`, and `practice_sessions.challenge_date_key`.
+  - Pure `UserProgressReducer` + transactional recording across Practice, Daily Challenge, and submitted Mock Exams (`IN_PROGRESS` mocks excluded); 2-consecutive-correct mastery in `MISTAKES_REVISION` with independent bookmarks.
+  - Mistakes & Revision Hub (`MistakesHubScreen`) with status (`Needs Revision`, `Mastered`, `All`), sort (`Most Recent`, `Frequently Missed`), subject/topic filters, and 1-tap Retry drills.
+  - Analytics Overview & Subject Analytics Detail screens (`feature/analytics`) with KPI cards, native Jetpack Compose `Canvas` daily volume & accuracy trend charts, subject/topic mastery breakdown, Weak-Topic detection (`>= 5` distinct questions, `>= 8` attempts, `< 60%` accuracy), and deterministic `RecommendPracticeUseCase`.
+  - Daily Challenge & `Asia/Karachi` (PKT) Streak Engine (`feature/dailychallenge`) supporting 10-question mixed challenges, process-death resume via `practice_sessions`, expired Current Affairs exclusion, 14-day recent-question avoidance, non-restartable completed state, and Home Dashboard live progress/streak/recommendation integration.
+- **Actual Deliverables:** `core/common/KarachiTime.kt`, `core/domain/`, `core/database` v3, `feature/analytics`, `feature/revision`, `feature/dailychallenge`, updated `feature/home`, `feature/practice`, `feature/mockexam`, `docs/PHASE_4_IMPLEMENTATION_REPORT.md`.
+- **Verification Results:** `gradle :app:testDebugUnitTest` (`63/63` passing across 16 test classes), `compile_applet`, `compileReleaseKotlin`, `lintDebug` (`0` errors), and release asset isolation verified.
+- **Explicit Exclusions (Preserved):** Firebase cloud sync, downloadable remote content packs, AI Tutor, Billing/Ads.
 
 ---
 

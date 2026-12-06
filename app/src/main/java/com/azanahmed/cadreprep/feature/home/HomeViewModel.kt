@@ -10,6 +10,12 @@ import com.azanahmed.cadreprep.core.model.ExaminationAuthority
 import com.azanahmed.cadreprep.core.model.PracticeSession
 import com.azanahmed.cadreprep.core.model.Subject
 import com.azanahmed.cadreprep.core.model.UserPreferences
+import com.azanahmed.cadreprep.feature.analytics.data.AnalyticsRepository
+import com.azanahmed.cadreprep.feature.analytics.domain.HomeProgressSummary
+import com.azanahmed.cadreprep.feature.analytics.domain.RecommendedPractice
+import com.azanahmed.cadreprep.feature.dailychallenge.data.DailyChallengeRepository
+import com.azanahmed.cadreprep.feature.dailychallenge.domain.DailyChallengeSummary
+import com.azanahmed.cadreprep.feature.dailychallenge.domain.StreakSummary
 import com.azanahmed.cadreprep.feature.mockexam.domain.AutoSubmitExpiredAttemptUseCase
 import com.azanahmed.cadreprep.feature.mockexam.domain.MockAttemptRepository
 import com.azanahmed.cadreprep.feature.mockexam.domain.MockExamAttempt
@@ -25,6 +31,8 @@ class HomeViewModel(
     preferencesRepository: PreferencesRepository,
     practiceRepository: PracticeRepository,
     mockAttemptRepository: MockAttemptRepository,
+    analyticsRepository: AnalyticsRepository,
+    dailyChallengeRepository: DailyChallengeRepository,
     private val autoSubmitExpiredAttemptUseCase: AutoSubmitExpiredAttemptUseCase,
     private val restoreActiveMockAttemptUseCase: RestoreActiveMockAttemptUseCase,
     isDebugContentAllowed: Boolean,
@@ -36,41 +44,74 @@ class HomeViewModel(
         }
     }
 
-    val uiState: StateFlow<HomeUiState> = combine(
+    private val coreFeed = combine(
         directoryRepository.observeAllAuthorities(),
         directoryRepository.observeSubjects(),
         preferencesRepository.userPreferences,
-        practiceRepository.observeInProgressSession(),
-        practiceRepository.observeTodayAnsweredCount(),
         practiceRepository.observeAvailableQuestionCount(),
+        practiceRepository.observeTodayAnsweredCount(),
+    ) { authorities, subjects, prefs, availableCount, todayCount ->
+        CoreHomeFeed(
+            authorities = authorities,
+            subjects = subjects,
+            prefs = prefs,
+            availableQuestionCount = availableCount,
+            todayAnsweredCount = todayCount,
+        )
+    }
+
+    private val sessionFeed = combine(
+        practiceRepository.observeInProgressSession(),
+        practiceRepository.observeCompletedSessions(),
         mockAttemptRepository.observeActiveInProgressAttempt(),
         mockAttemptRepository.observeLatestSubmittedAttempt(),
-    ) { values ->
-        @Suppress("UNCHECKED_CAST")
-        val authorities = values[0] as List<ExaminationAuthority>
-        @Suppress("UNCHECKED_CAST")
-        val subjects = values[1] as List<Subject>
-        val prefs = values[2] as UserPreferences
-        val inProgressSession = values[3] as PracticeSession?
-        val todayAnsweredCount = values[4] as Int
-        val availableQuestionCount = values[5] as Int
-        val rawActiveMock = values[6] as MockExamAttempt?
-        val latestSubmittedMock = values[7] as MockExamAttempt?
+    ) { inProgressPractice, completedSessions, activeMock, latestMock ->
+        SessionHomeFeed(
+            inProgressPractice = inProgressPractice,
+            latestCompletedPractice = completedSessions.firstOrNull(),
+            activeMock = activeMock,
+            latestSubmittedMock = latestMock,
+        )
+    }
 
-        val validActiveMock = restoreActiveMockAttemptUseCase.checkAndSweepIfExpired(rawActiveMock)
-        val selected = authorities.filter { it.id in prefs.selectedExamIds }
+    private val phase4Feed = combine(
+        dailyChallengeRepository.observeTodayChallenge(),
+        dailyChallengeRepository.observeStreakSummary(),
+        analyticsRepository.observeHomeProgressSummary(),
+        analyticsRepository.observeRecommendedPractice(),
+    ) { dailyChallenge, streak, progressSummary, recommendation ->
+        Phase4HomeFeed(
+            dailyChallenge = dailyChallenge,
+            streak = streak,
+            progressSummary = progressSummary,
+            recommendation = recommendation,
+        )
+    }
+
+    val uiState: StateFlow<HomeUiState> = combine(
+        coreFeed,
+        sessionFeed,
+        phase4Feed,
+    ) { core, sessions, phase4 ->
+        val validActiveMock = restoreActiveMockAttemptUseCase.checkAndSweepIfExpired(sessions.activeMock)
+        val selected = core.authorities.filter { it.id in core.prefs.selectedExamIds }
 
         HomeUiState(
             isLoading = false,
             selectedAuthorities = selected,
-            allAuthorities = authorities,
-            coreSubjects = subjects.map { it.name },
-            dailyQuestionTarget = prefs.dailyQuestionTarget,
-            todayAnsweredCount = todayAnsweredCount,
-            inProgressSession = inProgressSession,
-            availableQuestionCount = availableQuestionCount,
+            allAuthorities = core.authorities,
+            coreSubjects = core.subjects.map { it.name },
+            dailyQuestionTarget = core.prefs.dailyQuestionTarget,
+            todayAnsweredCount = core.todayAnsweredCount,
+            inProgressSession = sessions.inProgressPractice,
+            availableQuestionCount = core.availableQuestionCount,
             activeMockAttempt = validActiveMock,
-            latestSubmittedMock = latestSubmittedMock,
+            latestSubmittedMock = sessions.latestSubmittedMock,
+            latestCompletedPractice = sessions.latestCompletedPractice,
+            dailyChallenge = phase4.dailyChallenge,
+            streak = phase4.streak,
+            progressSummary = phase4.progressSummary,
+            recommendedPractice = phase4.recommendation,
             isDebugContentAllowed = isDebugContentAllowed,
         )
     }.stateIn(
@@ -79,12 +120,36 @@ class HomeViewModel(
         initialValue = HomeUiState(isLoading = true, isDebugContentAllowed = isDebugContentAllowed),
     )
 
+    private data class CoreHomeFeed(
+        val authorities: List<ExaminationAuthority>,
+        val subjects: List<Subject>,
+        val prefs: UserPreferences,
+        val availableQuestionCount: Int,
+        val todayAnsweredCount: Int,
+    )
+
+    private data class SessionHomeFeed(
+        val inProgressPractice: PracticeSession?,
+        val latestCompletedPractice: PracticeSession?,
+        val activeMock: MockExamAttempt?,
+        val latestSubmittedMock: MockExamAttempt?,
+    )
+
+    private data class Phase4HomeFeed(
+        val dailyChallenge: DailyChallengeSummary?,
+        val streak: StreakSummary,
+        val progressSummary: HomeProgressSummary,
+        val recommendation: RecommendedPractice?,
+    )
+
     companion object {
         fun provideFactory(
             directoryRepository: DirectoryRepository,
             preferencesRepository: PreferencesRepository,
             practiceRepository: PracticeRepository,
             mockAttemptRepository: MockAttemptRepository,
+            analyticsRepository: AnalyticsRepository,
+            dailyChallengeRepository: DailyChallengeRepository,
             autoSubmitExpiredAttemptUseCase: AutoSubmitExpiredAttemptUseCase,
             restoreActiveMockAttemptUseCase: RestoreActiveMockAttemptUseCase,
             isDebugContentAllowed: Boolean,
@@ -96,6 +161,8 @@ class HomeViewModel(
                     preferencesRepository = preferencesRepository,
                     practiceRepository = practiceRepository,
                     mockAttemptRepository = mockAttemptRepository,
+                    analyticsRepository = analyticsRepository,
+                    dailyChallengeRepository = dailyChallengeRepository,
                     autoSubmitExpiredAttemptUseCase = autoSubmitExpiredAttemptUseCase,
                     restoreActiveMockAttemptUseCase = restoreActiveMockAttemptUseCase,
                     isDebugContentAllowed = isDebugContentAllowed,

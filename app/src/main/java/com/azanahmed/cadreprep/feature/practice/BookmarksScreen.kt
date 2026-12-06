@@ -83,14 +83,19 @@ fun BookmarksScreen(
                                 color = MaterialTheme.colorScheme.error,
                             )
                         }
+                        val actionCount = if (uiState.selectedSubjectId == null) {
+                            uiState.totalBookmarkCount
+                        } else {
+                            uiState.bookmarks.size
+                        }
                         PrimaryActionButton(
-                            text = if (uiState.isStartingPractice) {
-                                "Preparing Session..."
-                            } else {
-                                "Practice Bookmarked Questions (${uiState.totalBookmarkCount})"
+                            text = when {
+                                uiState.isStartingPractice -> "Preparing Session..."
+                                uiState.selectedSubjectId != null -> "Practice Filtered Bookmarks ($actionCount)"
+                                else -> "Practice Bookmarked Questions ($actionCount)"
                             },
                             leadingIcon = Icons.Outlined.PlayArrow,
-                            enabled = !uiState.isStartingPractice,
+                            enabled = !uiState.isStartingPractice && actionCount > 0,
                             onClick = { viewModel.startBookmarkedPractice(onSessionStarted) },
                             modifier = Modifier.fillMaxWidth(),
                             testTag = "practice_bookmarked_button",

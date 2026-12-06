@@ -3,6 +3,7 @@ package com.azanahmed.cadreprep.core.model
 enum class PracticeMode(
     val title: String,
     val subtitle: String,
+    val isConfigurableInSetup: Boolean = true,
 ) {
     SUBJECT(
         title = "Subject Practice",
@@ -24,6 +25,26 @@ enum class PracticeMode(
         title = "Exam-Specific Prep",
         subtitle = "Practice questions mapped for preparation toward an exam profile",
     ),
+    MISTAKES_REVISION(
+        title = "Mistakes Revision",
+        subtitle = "Retry missed questions until 2 consecutive correct answers in revision",
+        isConfigurableInSetup = false,
+    ),
+    BOOKMARK_REVISION(
+        title = "Bookmarks Revision",
+        subtitle = "Practice your bookmarked questions offline",
+        isConfigurableInSetup = false,
+    ),
+    DAILY_CHALLENGE(
+        title = "Daily Challenge",
+        subtitle = "10 daily mixed questions for your PKT study streak",
+        isConfigurableInSetup = false,
+    );
+
+    companion object {
+        val STANDARD_SETUP_MODES: List<PracticeMode> =
+            entries.filter { it.isConfigurableInSetup }
+    }
 }
 
 enum class DifficultyFilter(val label: String) {
@@ -102,6 +123,7 @@ data class PracticeSession(
     val completedAtEpochMs: Long?,
     val accumulatedTimeMs: Long,
     val lastActiveAtEpochMs: Long,
+    val challengeDateKey: String? = null,
 ) {
     val answeredCount: Int
         get() = correctCount + wrongCount

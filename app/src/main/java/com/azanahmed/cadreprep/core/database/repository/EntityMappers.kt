@@ -164,6 +164,7 @@ fun PracticeSessionWithRelations.toDomain(): PracticeSession = PracticeSession(
     completedAtEpochMs = session.completedAtEpochMs,
     accumulatedTimeMs = session.accumulatedTimeMs,
     lastActiveAtEpochMs = session.lastActiveAtEpochMs,
+    challengeDateKey = session.challengeDateKey,
 )
 
 fun BookmarkWithQuestion.toDomain(): BookmarkEntry? {

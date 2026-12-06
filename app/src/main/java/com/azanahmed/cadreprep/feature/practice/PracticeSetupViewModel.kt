@@ -44,6 +44,10 @@ data class PracticeSetupUiState(
             PracticeMode.RANDOM -> true
             PracticeMode.DIFFICULTY -> true
             PracticeMode.EXAM -> config.selectedExamProfileId != null
+            PracticeMode.MISTAKES_REVISION,
+            PracticeMode.BOOKMARK_REVISION,
+            PracticeMode.DAILY_CHALLENGE,
+            -> false
         }
 }
 
@@ -155,6 +159,10 @@ class PracticeSetupViewModel(
                     mode = mode,
                     selectedTopicId = null,
                 )
+                PracticeMode.MISTAKES_REVISION,
+                PracticeMode.BOOKMARK_REVISION,
+                PracticeMode.DAILY_CHALLENGE,
+                -> current
             }
         }
     }
@@ -288,6 +296,10 @@ class PracticeSetupViewModel(
                     selectedExamProfileId = chosenExam,
                 )
             }
+            PracticeMode.MISTAKES_REVISION,
+            PracticeMode.BOOKMARK_REVISION,
+            PracticeMode.DAILY_CHALLENGE,
+            -> cfg.copy(mode = PracticeMode.SUBJECT)
         }
     }
 

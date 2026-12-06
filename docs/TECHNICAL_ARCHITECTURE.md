@@ -1,8 +1,8 @@
 # Technical Architecture Document — CadrePrep
 
-**Document Status:** Phase 2 Implemented (`com.azanahmed.cadreprep`); Phases 3–7 Target Architecture  
-**Current Phase 2 Stack:** Kotlin `2.4.21`, Jetpack Compose, Material 3, Room `2.7.0` (KSP `2.3.14`), DataStore Preferences `1.1.7`, Navigation Compose `2.8.9`, `kotlinx-serialization-json` `1.13.0`  
-**Full Target Stack (Phases 3–7):** Adds WorkManager, Charting library (Phase 4), Firebase (Auth, Firestore, App Check, AI Logic)
+**Document Status:** Phase 4 Implemented (`com.azanahmed.cadreprep`); Phases 5–7 Target Architecture  
+**Current Phase 4 Stack:** Kotlin `2.4.21`, Jetpack Compose, Material 3, Room `2.7.0` (v3, KSP `2.3.14`), DataStore Preferences `1.1.7`, Navigation Compose `2.8.9`, `kotlinx-serialization-json` `1.13.0`, native Compose `Canvas` charts  
+**Full Target Stack (Phases 5–7):** Adds WorkManager, Firebase (Auth, Firestore, App Check, AI Logic), Play Billing, and AdMob
 
 ---
 
@@ -18,9 +18,9 @@ All architectural decisions align strictly with the verified project configurati
 - **Async:** Kotlin Coroutines `1.10.2` (`coroutines-core`, `coroutines-android`, `coroutines-test`).
 - **Firebase & Identity:** Firebase BoM `35.1.0` (`firebase-firestore`, `firebase-auth`, `firebase-ai`, `firebase-appcheck-recaptcha`, `firebase-appcheck-debug`), Jetpack Credential Manager `1.5.0`, Google Identity (`googleid` `1.1.1`).
 - **Testing:** JUnit `4.13.2`, Robolectric `4.16.1`, Compose UI Test, Coroutines Test.
+- **Analytics Visualization (Phase 4):** Native Jetpack Compose `Canvas` charts (`AnalyticsCharts.kt`) driven directly from Room `AnalyticsSnapshot` aggregates without adding heavyweight external charting dependencies.
 - **Libraries to Evaluate via `dependency-advisor` in Later Phases:**
   - `androidx.work:work-runtime-ktx` (Phase 5: resilient downloads & background sync).
-  - `Vico` or `Compose-Charts` (Phase 4: performance analytics charts).
   - Google Play Billing (`billing-ktx`) & Google Mobile Ads (`play-services-ads`) (Phase 7: monetization).
 
 ---
@@ -48,41 +48,43 @@ com.azanahmed.cadreprep (namespace & applicationId locked in Phase 1)
 ├── CadrePrepApplication.kt  # Initializes DefaultAppContainer & non-blocking IO SeedImporter warmup
 ├── MainActivity.kt          # Edge-to-edge MainActivity + MainViewModel + CadrePrepRoot
 ├── core/
-│   ├── common/              # [Phase 1–2] AppDispatchers, AppClock (SystemAppClock)
+│   ├── common/              # [Phase 1–4] AppDispatchers, AppClock (SystemAppClock), KarachiTime (Asia/Karachi PKT for minSdk 24+)
 │   ├── data/                # [Phase 1–2] DirectoryRepository interface (backed by RoomCatalogRepository)
-│   ├── database/            # [Phase 2] CadrePrepDatabase v1, converters, entities, DAOs, migrations, repositories, SeedImporter
+│   ├── database/            # [Phase 2–4] CadrePrepDatabase v3 (31 tables), converters, entities, DAOs, MIGRATION_1_2 & MIGRATION_2_3, repositories, SeedImporter
 │   ├── datastore/           # [Phase 1] PreferencesRepository, DataStorePreferencesRepository
-│   ├── designsystem/        # [Phase 1] Theme, Color, Typography, Shapes, reusable M3 components
-│   ├── di/                  # [Phase 1–2] AppContainer & DefaultAppContainer manual DI (Room + repositories + debug content flag)
-│   ├── model/               # [Phase 1–2] Taxonomy, Question, Practice, Interaction, and Preferences domain models
+│   ├── designsystem/        # [Phase 1–4] Theme, Color, Typography, Shapes, reusable M3 components (incl. ProgressIndicatorCard, DailyGoalCard)
+│   ├── di/                  # [Phase 1–4] AppContainer & DefaultAppContainer manual DI (Room, Practice, Mock, Progress, Revision, Analytics, Daily Challenge)
+│   ├── domain/              # [Phase 4] UserProgressReducer (2-consecutive-correct mastery), RecordQuestionAttemptUseCase, RebuildUserProgressUseCase
+│   ├── model/               # [Phase 1–4] Taxonomy, Question, Practice, Mock, Progress, Revision, Analytics, Daily Challenge & Preferences models
 │   ├── network/             # [Phase 5] Connectivity monitor, OkHttp downloader, checksum verifier
 │   └── sync/                # [Phase 5] WorkManager workers, idempotent sync orchestrator
 ├── feature/
 │   ├── onboarding/          # [Phase 1–2] 3-step Guest Mode onboarding + Room-backed authority selection
-│   ├── home/                # [Phase 1–2] Home Dashboard (Continue Practice resume card, live today answered goal, honest Phase 3–4 placeholders)
+│   ├── home/                # [Phase 1–4] Live Home Dashboard (Mock/Practice resume, daily goal, progress snapshot, Daily Challenge + PKT streak, recommended practice)
 │   ├── directory/           # [Phase 1–2] Room-backed Directory search/filter + AuthorityDetail + ExamProfileDetail (with Exam-Specific Practice CTA)
-│   ├── placeholders/        # [Phase 1–2] Mocks and Progress Phase 3–4 roadmap placeholders
 │   ├── settings/            # [Phase 1–2] Theme, Daily Goal, Preferred Exams, Non-Affiliation info
-│   ├── practice/            # [Phase 2] PracticeHub, PracticeSetup, PracticeRunner, PracticeResult, Bookmarks, PracticeHistory, ReportQuestionDialog
-│   ├── mockexam/            # [Phase 3] Exam briefing, distraction-free runner, palette, scoring
-│   ├── analytics/           # [Phase 4] Charts, subject/topic breakdown, weak-topic engine
-│   ├── revision/            # [Phase 4] Mistakes ledger, custom retry drills
+│   ├── practice/            # [Phase 2–4] PracticeHub, PracticeSetup, PracticeRunner (with Mistake Revision & Daily Challenge support), PracticeResult, Bookmarks, History
+│   ├── mockexam/            # [Phase 3–4] MockHub, CustomMockSetup, MockBriefing, MockRunner, Palette, BigDecimal ScoreMockAttemptUseCase, Review, History
+│   ├── analytics/           # [Phase 4] AnalyticsOverviewScreen, SubjectAnalyticsDetailScreen, Canvas charts, WeakTopicDetector, RecommendPracticeUseCase
+│   ├── revision/            # [Phase 4] MistakesHubScreen, filtering/sorting, 2-consecutive-correct mastery tracking, Retry Mistakes Drills
+│   ├── dailychallenge/      # [Phase 4] DailyChallengeScreen, RoomDailyChallengeRepository, PKT midnight rollover & consecutive streak engine
 │   ├── packs/               # [Phase 5] Offline exam/subject pack manager, storage usage, updates
 │   ├── account/             # [Phase 5] Google Sign-In (Credential Manager), profile, deletion
 │   └── ai/                  # [Phase 6] AI Tutor sheet, study plan assistant (Firebase.ai)
-└── navigation/              # [Phase 1–2] @Serializable CadrePrepRoutes (incl. PracticeSetup/Runner/Result/Bookmarks/History), TopLevelDestination, CadrePrepAppShell
+└── navigation/              # [Phase 1–4] @Serializable CadrePrepRoutes, TopLevelDestination, CadrePrepAppShell, CadrePrepNavHost
 ```
 
 ### 2.3 Dependency Injection Strategy
 - **Default:** Simple **Manual Constructor Injection** via an `AppContainer` attached to `Application` (zero annotation-processing overhead, fastest build times, easy testing).
 - **Escape Hatch:** Re-evaluate **Hilt** only if the DI graph exceeds ~25–30 bindings across Phase 5–7; keep `Repository` and `DataSource` interfaces clean so migrating is mechanical if ever needed.
 
-### 2.4 Navigation & Process-Death Resilience
-- **Navigation Compose** with `@Serializable` type-safe destination objects (`HomeRoute`, `ExamsRoute`, `PracticeRoute`, `PracticeSetupRoute`, `PracticeRunnerRoute(sessionId)`, `PracticeResultRoute(sessionId)`, `BookmarksRoute`, `PracticeHistoryRoute`, etc.).
-- **Adaptive Chrome:** `NavigationBar` on `Compact` screens; `NavigationRail` on `Medium`/`Expanded` screens; chrome automatically hidden on Practice Runner/Setup/Result/Bookmarks/History and future Mock Exam Runner screens.
-- **Process Death Protection (Implemented in Phase 2 for Practice; Extended in Phase 3 for Mocks):**
-  - Active `PracticeSession` state (`orderedQuestionIds`, `currentQuestionIndex`, `accumulatedTimeMs`, `feedbackMode`, and every `PracticeAnswer` row) is written transactionally into Room on creation, every answer tap, question navigation, and `ON_PAUSE`/disposal.
-  - On relaunch after OS process death, `HomeViewModel`, `PracticeHubViewModel`, and `PracticeHistoryViewModel` surface the `IN_PROGRESS` session directly from Room and restore exact question order, prior answers, and elapsed time.
+### 2.4 Navigation & Process-Death Resilience & Learning Loop
+- **Navigation Compose** with `@Serializable` type-safe destination objects (`HomeRoute`, `ExamsRoute`, `PracticeRoute`, `MocksRoute`, `ProgressRoute`, `SubjectAnalyticsRoute`, `MistakesHubRoute`, `DailyChallengeRoute`, `PracticeSetupRoute`, `PracticeRunnerRoute`, `MockRunnerRoute`, etc.).
+- **Adaptive Chrome:** `NavigationBar` on `Compact` screens; `NavigationRail` on `Medium`/`Expanded` screens; chrome automatically hidden on Practice/Mock setup, runner, result, review, history, Mistakes Hub, Subject Analytics, Daily Challenge, Bookmarks, and Settings screens.
+- **Process Death Protection (Implemented in Phases 2–4):**
+  - Active `PracticeSession` state (`orderedQuestionIds`, `currentQuestionIndex`, `accumulatedTimeMs`, `feedbackMode`, optional `challengeDateKey`, and every `PracticeAnswer` row) and `MockExamAttempt` state (monotonic + wall-clock recovery + responses) are persisted transactionally in Room.
+  - Every Practice, Daily Challenge, and submitted Mock answer records an idempotent `QuestionAttemptEventEntity` inside the same Room transaction and recomputes `UserProgressEntity` via `UserProgressReducer`, keeping Analytics, Mistakes Revision, Daily Challenge progress, and Streaks consistent across process kills and relaunches.
+  - **Single-Source Study Time Invariant:** Because Daily Challenges execute through `practice_sessions` (`challenge_date_key != null`), `RoomAnalyticsRepository` computes total study time from `practice_sessions.accumulated_time_ms` + submitted `mock_exam_attempts.time_used_seconds` without double-counting `daily_challenges.duration_ms`.
 
 ---
 

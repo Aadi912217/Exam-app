@@ -110,11 +110,14 @@ class BookmarksViewModel(
     }
 
     fun startBookmarkedPractice(onSessionCreated: (String) -> Unit) {
-        if (isStartingPractice.value || uiState.value.totalBookmarkCount == 0) return
+        val state = uiState.value
+        val subjectFilter = state.selectedSubjectId
+        val eligibleCount = if (subjectFilter == null) state.totalBookmarkCount else state.bookmarks.size
+        if (isStartingPractice.value || eligibleCount == 0) return
         viewModelScope.launch {
             isStartingPractice.value = true
             errorMessage.value = null
-            practiceRepository.createBookmarkedPracticeSession()
+            practiceRepository.createBookmarkedPracticeSession(subjectId = subjectFilter)
                 .onSuccess { session ->
                     isStartingPractice.value = false
                     onSessionCreated(session.sessionId)

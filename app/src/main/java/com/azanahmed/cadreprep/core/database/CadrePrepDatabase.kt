@@ -6,14 +6,20 @@ import androidx.room.Room
 import androidx.room.RoomDatabase
 import androidx.room.TypeConverters
 import com.azanahmed.cadreprep.core.database.converter.DatabaseConverters
+import com.azanahmed.cadreprep.core.database.dao.AnalyticsDao
 import com.azanahmed.cadreprep.core.database.dao.CatalogDao
+import com.azanahmed.cadreprep.core.database.dao.DailyChallengeDao
 import com.azanahmed.cadreprep.core.database.dao.InteractionDao
 import com.azanahmed.cadreprep.core.database.dao.MockExamDao
 import com.azanahmed.cadreprep.core.database.dao.PracticeDao
+import com.azanahmed.cadreprep.core.database.dao.ProgressDao
 import com.azanahmed.cadreprep.core.database.dao.QuestionDao
+import com.azanahmed.cadreprep.core.database.dao.RevisionDao
 import com.azanahmed.cadreprep.core.database.dao.SeedMetadataDao
 import com.azanahmed.cadreprep.core.database.entity.AuthoritySourceEntity
 import com.azanahmed.cadreprep.core.database.entity.BookmarkEntity
+import com.azanahmed.cadreprep.core.database.entity.DailyChallengeEntity
+import com.azanahmed.cadreprep.core.database.entity.DailyChallengeQuestionEntity
 import com.azanahmed.cadreprep.core.database.entity.ExamConfigurationEntity
 import com.azanahmed.cadreprep.core.database.entity.ExamEntity
 import com.azanahmed.cadreprep.core.database.entity.ExamFocusAreaEntity
@@ -30,6 +36,7 @@ import com.azanahmed.cadreprep.core.database.entity.PracticeAnswerEntity
 import com.azanahmed.cadreprep.core.database.entity.PracticeSessionEntity
 import com.azanahmed.cadreprep.core.database.entity.PracticeSessionQuestionEntity
 import com.azanahmed.cadreprep.core.database.entity.PracticeSessionSubjectFilterEntity
+import com.azanahmed.cadreprep.core.database.entity.QuestionAttemptEventEntity
 import com.azanahmed.cadreprep.core.database.entity.QuestionEntity
 import com.azanahmed.cadreprep.core.database.entity.QuestionExamLinkEntity
 import com.azanahmed.cadreprep.core.database.entity.QuestionOptionEntity
@@ -39,6 +46,7 @@ import com.azanahmed.cadreprep.core.database.entity.SubjectEntity
 import com.azanahmed.cadreprep.core.database.entity.SyllabusEntity
 import com.azanahmed.cadreprep.core.database.entity.SyllabusEntryEntity
 import com.azanahmed.cadreprep.core.database.entity.TopicEntity
+import com.azanahmed.cadreprep.core.database.entity.UserProgressEntity
 import com.azanahmed.cadreprep.core.database.migration.DatabaseMigrations
 
 @Database(
@@ -70,8 +78,12 @@ import com.azanahmed.cadreprep.core.database.migration.DatabaseMigrations
         MockAttemptSectionEntity::class,
         MockAttemptQuestionEntity::class,
         MockAttemptAnswerEntity::class,
+        QuestionAttemptEventEntity::class,
+        UserProgressEntity::class,
+        DailyChallengeEntity::class,
+        DailyChallengeQuestionEntity::class,
     ],
-    version = 2,
+    version = 3,
     exportSchema = true,
 )
 @TypeConverters(DatabaseConverters::class)
@@ -82,6 +94,10 @@ abstract class CadrePrepDatabase : RoomDatabase() {
     abstract fun interactionDao(): InteractionDao
     abstract fun seedMetadataDao(): SeedMetadataDao
     abstract fun mockExamDao(): MockExamDao
+    abstract fun progressDao(): ProgressDao
+    abstract fun revisionDao(): RevisionDao
+    abstract fun analyticsDao(): AnalyticsDao
+    abstract fun dailyChallengeDao(): DailyChallengeDao
 
     companion object {
         const val DATABASE_NAME = "cadreprep.db"

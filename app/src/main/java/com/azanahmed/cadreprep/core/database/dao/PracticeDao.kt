@@ -66,6 +66,9 @@ interface PracticeDao {
     @Upsert
     suspend fun upsertAnswer(answer: PracticeAnswerEntity)
 
+    @Query("DELETE FROM practice_answers WHERE session_id = :sessionId AND question_id = :questionId")
+    suspend fun deleteAnswer(sessionId: String, questionId: String)
+
     @Query("SELECT * FROM practice_answers WHERE session_id = :sessionId")
     suspend fun getAnswersForSession(sessionId: String): List<PracticeAnswerEntity>
 
@@ -167,6 +170,33 @@ interface PracticeDao {
             unansweredCount = unansweredCount,
             accumulatedTimeMs = maxOf(existing.accumulatedTimeMs, accumulatedTimeMs),
             lastActiveAtEpochMs = answer.answeredAtEpochMs,
+        )
+    }
+
+    @Transaction
+    suspend fun clearAnswerAndUpdateSession(
+        sessionId: String,
+        questionId: String,
+        currentIndex: Int,
+        accumulatedTimeMs: Long,
+        nowEpochMs: Long,
+    ) {
+        val existing = getSessionEntity(sessionId) ?: return
+        if (existing.status != PracticeSessionStatus.IN_PROGRESS) return
+        deleteAnswer(sessionId, questionId)
+        val answers = getAnswersForSession(sessionId)
+        val correctCount = answers.count { it.isCorrect }
+        val wrongCount = answers.count { !it.isCorrect }
+        val unansweredCount = (existing.totalQuestions - answers.size).coerceAtLeast(0)
+        val safeIndex = currentIndex.coerceIn(0, (existing.totalQuestions - 1).coerceAtLeast(0))
+        updateSessionCountsAndProgress(
+            sessionId = sessionId,
+            currentIndex = safeIndex,
+            correctCount = correctCount,
+            wrongCount = wrongCount,
+            unansweredCount = unansweredCount,
+            accumulatedTimeMs = maxOf(existing.accumulatedTimeMs, accumulatedTimeMs),
+            lastActiveAtEpochMs = nowEpochMs,
         )
     }
 

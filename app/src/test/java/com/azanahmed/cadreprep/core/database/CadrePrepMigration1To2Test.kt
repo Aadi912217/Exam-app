@@ -130,9 +130,9 @@ class CadrePrepMigration1To2Test {
         }
         v1Helper.close()
 
-        // 2. Open with Room v2 using ONLY MIGRATION_1_2 (no destructive migration fallback!)
+        // 2. Open with Room latest (v3) using chained non-destructive migrations 1 -> 2 -> 3
         val migratedDb = Room.databaseBuilder(context, CadrePrepDatabase::class.java, dbFile.absolutePath)
-            .addMigrations(DatabaseMigrations.MIGRATION_1_2)
+            .addMigrations(*DatabaseMigrations.ALL_MIGRATIONS)
             .allowMainThreadQueries()
             .build()
         openDb = migratedDb

@@ -11,9 +11,12 @@ import com.azanahmed.cadreprep.core.database.entity.MockAttemptQuestionEntity
 import com.azanahmed.cadreprep.core.database.entity.MockAttemptSectionEntity
 import com.azanahmed.cadreprep.core.database.entity.MockAttemptWithRelations
 import com.azanahmed.cadreprep.core.database.entity.MockExamAttemptEntity
+import com.azanahmed.cadreprep.core.database.repository.QuestionAttemptInput
+import com.azanahmed.cadreprep.core.database.repository.QuestionProgressRepository
 import com.azanahmed.cadreprep.core.database.repository.QuestionRepository
 import com.azanahmed.cadreprep.core.database.seed.SeedImporter
 import com.azanahmed.cadreprep.core.model.AttemptFilter
+import com.azanahmed.cadreprep.core.model.AttemptSourceType
 import com.azanahmed.cadreprep.feature.mockexam.domain.BlueprintValidationResult
 import com.azanahmed.cadreprep.feature.mockexam.domain.ClockAnomalyType
 import com.azanahmed.cadreprep.feature.mockexam.domain.ClockRecoveryPolicy
@@ -200,6 +203,7 @@ class RoomMockAttemptRepository(
     private val mockExamDao: MockExamDao,
     private val questionRepository: QuestionRepository,
     private val interactionDao: InteractionDao,
+    private val questionProgressRepository: QuestionProgressRepository,
     private val seedImporter: SeedImporter,
     private val dispatchers: AppDispatchers,
     private val clock: AppClock,
@@ -692,7 +696,7 @@ class RoomMockAttemptRepository(
         )
         val result = scoreUseCase(updatedDetail)
 
-        mockExamDao.finalizeAttemptRow(
+        val updatedRows = mockExamDao.finalizeAttemptRow(
             attemptId = attemptId,
             finalStatus = finalStatus,
             submittedAtEpochMs = nowEpoch,
@@ -708,6 +712,22 @@ class RoomMockAttemptRepository(
             incorrectCount = result.incorrectCount,
             unansweredCount = result.unansweredCount,
         )
+        if (updatedRows > 0) {
+            val answeredInputs = detail.questions.mapNotNull { item ->
+                val answer = item.answer ?: return@mapNotNull null
+                val selectedOptionId = answer.selectedOptionId ?: return@mapNotNull null
+                QuestionAttemptInput(
+                    sourceType = AttemptSourceType.MOCK,
+                    sourceId = attemptId,
+                    question = item.question,
+                    selectedOptionId = selectedOptionId,
+                    answeringDurationMs = answer.answeringDurationMs,
+                    answeredAtEpochMs = nowEpoch,
+                    isMistakeRevision = false,
+                )
+            }
+            questionProgressRepository.recordAttemptsInsideTransaction(answeredInputs)
+        }
         return result
     }
 

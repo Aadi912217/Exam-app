@@ -352,6 +352,22 @@ fun PracticeRunnerScreen(
                             )
                         }
 
+                        if (session.feedbackMode == FeedbackMode.CHECK_AT_END && savedAnswer != null) {
+                            item {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.End,
+                                ) {
+                                    TextButton(
+                                        onClick = viewModel::clearCurrentAnswer,
+                                        modifier = Modifier.testTag("runner_clear_answer_button"),
+                                    ) {
+                                        Text("Clear Answer")
+                                    }
+                                }
+                            }
+                        }
+
                         // Immediate Explanation Panel
                         if (showImmediateFeedback && savedAnswer != null) {
                             item {

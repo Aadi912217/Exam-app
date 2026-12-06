@@ -150,4 +150,20 @@ class DatabaseConverters {
     fun toMockAttemptStatus(value: String): MockAttemptStatus =
         runCatching { MockAttemptStatus.valueOf(value) }
             .getOrDefault(MockAttemptStatus.IN_PROGRESS)
+
+    @TypeConverter
+    fun fromAttemptSourceType(value: com.azanahmed.cadreprep.core.model.AttemptSourceType): String = value.name
+
+    @TypeConverter
+    fun toAttemptSourceType(value: String): com.azanahmed.cadreprep.core.model.AttemptSourceType =
+        runCatching { com.azanahmed.cadreprep.core.model.AttemptSourceType.valueOf(value) }
+            .getOrDefault(com.azanahmed.cadreprep.core.model.AttemptSourceType.PRACTICE)
+
+    @TypeConverter
+    fun fromDailyChallengeStatus(value: com.azanahmed.cadreprep.core.model.DailyChallengeStatus): String = value.name
+
+    @TypeConverter
+    fun toDailyChallengeStatus(value: String): com.azanahmed.cadreprep.core.model.DailyChallengeStatus =
+        runCatching { com.azanahmed.cadreprep.core.model.DailyChallengeStatus.valueOf(value) }
+            .getOrDefault(com.azanahmed.cadreprep.core.model.DailyChallengeStatus.NOT_STARTED)
 }

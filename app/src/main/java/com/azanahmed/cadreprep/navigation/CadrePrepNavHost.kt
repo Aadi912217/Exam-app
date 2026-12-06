@@ -35,6 +35,12 @@ import androidx.navigation.compose.rememberNavController
 import androidx.navigation.toRoute
 import com.azanahmed.cadreprep.core.di.AppContainer
 import com.azanahmed.cadreprep.core.model.PracticeMode
+import com.azanahmed.cadreprep.feature.analytics.presentation.AnalyticsOverviewViewModel
+import com.azanahmed.cadreprep.feature.analytics.presentation.SubjectAnalyticsViewModel
+import com.azanahmed.cadreprep.feature.analytics.ui.AnalyticsOverviewScreen
+import com.azanahmed.cadreprep.feature.analytics.ui.SubjectAnalyticsDetailScreen
+import com.azanahmed.cadreprep.feature.dailychallenge.presentation.DailyChallengeViewModel
+import com.azanahmed.cadreprep.feature.dailychallenge.ui.DailyChallengeScreen
 import com.azanahmed.cadreprep.feature.directory.AuthorityDetailScreen
 import com.azanahmed.cadreprep.feature.directory.DirectoryScreen
 import com.azanahmed.cadreprep.feature.directory.DirectoryViewModel
@@ -57,7 +63,6 @@ import com.azanahmed.cadreprep.feature.mockexam.ui.MockReviewScreen
 import com.azanahmed.cadreprep.feature.mockexam.ui.MockRunnerScreen
 import com.azanahmed.cadreprep.feature.onboarding.OnboardingScreen
 import com.azanahmed.cadreprep.feature.onboarding.OnboardingViewModel
-import com.azanahmed.cadreprep.feature.placeholders.ProgressPlaceholderScreen
 import com.azanahmed.cadreprep.feature.practice.BookmarksScreen
 import com.azanahmed.cadreprep.feature.practice.BookmarksViewModel
 import com.azanahmed.cadreprep.feature.practice.PracticeHistoryScreen
@@ -70,6 +75,8 @@ import com.azanahmed.cadreprep.feature.practice.PracticeRunnerScreen
 import com.azanahmed.cadreprep.feature.practice.PracticeRunnerViewModel
 import com.azanahmed.cadreprep.feature.practice.PracticeSetupScreen
 import com.azanahmed.cadreprep.feature.practice.PracticeSetupViewModel
+import com.azanahmed.cadreprep.feature.revision.presentation.MistakesHubViewModel
+import com.azanahmed.cadreprep.feature.revision.ui.MistakesHubScreen
 import com.azanahmed.cadreprep.feature.settings.SettingsScreen
 import com.azanahmed.cadreprep.feature.settings.SettingsViewModel
 
@@ -229,6 +236,8 @@ private fun CadrePrepNavHost(
                     preferencesRepository = appContainer.preferencesRepository,
                     practiceRepository = appContainer.practiceRepository,
                     mockAttemptRepository = appContainer.mockAttemptRepository,
+                    analyticsRepository = appContainer.analyticsRepository,
+                    dailyChallengeRepository = appContainer.dailyChallengeRepository,
                     autoSubmitExpiredAttemptUseCase = appContainer.autoSubmitExpiredAttemptUseCase,
                     restoreActiveMockAttemptUseCase = appContainer.restoreActiveMockAttemptUseCase,
                     isDebugContentAllowed = appContainer.isDebugContentAllowed,
@@ -251,6 +260,27 @@ private fun CadrePrepNavHost(
                 },
                 onOpenMockResult = { attemptId ->
                     navController.navigate(MockResultRoute(attemptId))
+                },
+                onOpenDailyChallenge = {
+                    navController.navigate(DailyChallengeRoute)
+                },
+                onOpenMistakes = {
+                    navController.navigate(MistakesHubRoute())
+                },
+                onOpenAnalytics = {
+                    onNavigateToTopLevel(TopLevelDestination.PROGRESS)
+                },
+                onOpenPracticeSetup = { mode, subjectId, topicId ->
+                    navController.navigate(
+                        PracticeSetupRoute(
+                            modeName = mode.name,
+                            subjectId = subjectId,
+                            topicId = topicId,
+                        ),
+                    )
+                },
+                onOpenPracticeResult = { sessionId ->
+                    navController.navigate(PracticeResultRoute(sessionId))
                 },
             )
         }
@@ -340,6 +370,7 @@ private fun CadrePrepNavHost(
                 },
                 onOpenBookmarks = { navController.navigate(BookmarksRoute) },
                 onOpenHistory = { navController.navigate(PracticeHistoryRoute) },
+                onOpenMistakes = { navController.navigate(MistakesHubRoute()) },
             )
         }
 
@@ -634,9 +665,97 @@ private fun CadrePrepNavHost(
         }
 
         composable<ProgressRoute> {
-            ProgressPlaceholderScreen(
-                onOpenExamsDirectory = { onNavigateToTopLevel(TopLevelDestination.EXAMS) },
-                onOpenSettings = { navController.navigate(SettingsRoute) },
+            val viewModel: AnalyticsOverviewViewModel = viewModel(
+                factory = AnalyticsOverviewViewModel.provideFactory(
+                    analyticsRepository = appContainer.analyticsRepository,
+                    practiceRepository = appContainer.practiceRepository,
+                    startMistakesRevisionUseCase = appContainer.startMistakesRevisionUseCase,
+                    isDebugContentAllowed = appContainer.isDebugContentAllowed,
+                ),
+            )
+            AnalyticsOverviewScreen(
+                viewModel = viewModel,
+                onOpenMistakesHub = { navController.navigate(MistakesHubRoute()) },
+                onOpenSubjectAnalytics = { subjectId ->
+                    navController.navigate(SubjectAnalyticsRoute(subjectId))
+                },
+                onStartPracticeSession = { sessionId ->
+                    navController.navigate(PracticeRunnerRoute(sessionId))
+                },
+                onOpenPracticeHub = { onNavigateToTopLevel(TopLevelDestination.PRACTICE) },
+            )
+        }
+
+        composable<SubjectAnalyticsRoute> { backStackEntry ->
+            val route: SubjectAnalyticsRoute = backStackEntry.toRoute()
+            val viewModel: SubjectAnalyticsViewModel = viewModel(
+                factory = SubjectAnalyticsViewModel.provideFactory(
+                    subjectId = route.subjectId,
+                    analyticsRepository = appContainer.analyticsRepository,
+                ),
+            )
+            SubjectAnalyticsDetailScreen(
+                viewModel = viewModel,
+                onNavigateBack = { navController.popBackStack() },
+                onPracticeSubject = { subjectId ->
+                    navController.navigate(
+                        PracticeSetupRoute(
+                            modeName = PracticeMode.SUBJECT.name,
+                            subjectId = subjectId,
+                        ),
+                    )
+                },
+                onPracticeTopic = { subjectId, topicId ->
+                    navController.navigate(
+                        PracticeSetupRoute(
+                            modeName = PracticeMode.TOPIC.name,
+                            subjectId = subjectId,
+                            topicId = topicId,
+                        ),
+                    )
+                },
+            )
+        }
+
+        composable<MistakesHubRoute> { backStackEntry ->
+            val route: MistakesHubRoute = backStackEntry.toRoute()
+            val viewModel: MistakesHubViewModel = viewModel(
+                factory = MistakesHubViewModel.provideFactory(
+                    directoryRepository = appContainer.directoryRepository,
+                    revisionRepository = appContainer.revisionRepository,
+                    bookmarkRepository = appContainer.bookmarkRepository,
+                    startMistakesRevisionUseCase = appContainer.startMistakesRevisionUseCase,
+                    isDebugContentAllowed = appContainer.isDebugContentAllowed,
+                    initialSubjectId = route.subjectId,
+                    initialTopicId = route.topicId,
+                ),
+            )
+            MistakesHubScreen(
+                viewModel = viewModel,
+                onNavigateBack = { navController.popBackStack() },
+                onOpenBookmarks = { navController.navigate(BookmarksRoute) },
+                onSessionStarted = { sessionId ->
+                    navController.navigate(PracticeRunnerRoute(sessionId))
+                },
+            )
+        }
+
+        composable<DailyChallengeRoute> {
+            val viewModel: DailyChallengeViewModel = viewModel(
+                factory = DailyChallengeViewModel.provideFactory(
+                    dailyChallengeRepository = appContainer.dailyChallengeRepository,
+                    isDebugContentAllowed = appContainer.isDebugContentAllowed,
+                ),
+            )
+            DailyChallengeScreen(
+                viewModel = viewModel,
+                onNavigateBack = { navController.popBackStack() },
+                onOpenPracticeSession = { sessionId ->
+                    navController.navigate(PracticeRunnerRoute(sessionId))
+                },
+                onViewChallengeResult = { sessionId ->
+                    navController.navigate(PracticeResultRoute(sessionId))
+                },
             )
         }
 

@@ -58,6 +58,8 @@ data class PracticeSessionEntity(
     val accumulatedTimeMs: Long,
     @ColumnInfo(name = "last_active_at_epoch_ms")
     val lastActiveAtEpochMs: Long,
+    @ColumnInfo(name = "challenge_date_key")
+    val challengeDateKey: String? = null,
 )
 
 @Entity(

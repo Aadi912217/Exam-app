@@ -17,9 +17,12 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.Assignment
+import androidx.compose.material.icons.outlined.Analytics
 import androidx.compose.material.icons.outlined.AutoStories
 import androidx.compose.material.icons.outlined.CalendarToday
+import androidx.compose.material.icons.outlined.LocalFireDepartment
 import androidx.compose.material.icons.outlined.PlayArrow
+import androidx.compose.material.icons.outlined.Replay
 import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material.icons.outlined.Timer
 import androidx.compose.material3.Card
@@ -27,6 +30,7 @@ import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -48,14 +52,18 @@ import com.azanahmed.cadreprep.core.designsystem.component.DisclaimerBanner
 import com.azanahmed.cadreprep.core.designsystem.component.EmptyStateView
 import com.azanahmed.cadreprep.core.designsystem.component.LoadingStateView
 import com.azanahmed.cadreprep.core.designsystem.component.PrimaryActionButton
-import com.azanahmed.cadreprep.core.designsystem.component.ProgressIndicatorCard
 import com.azanahmed.cadreprep.core.designsystem.component.SecondaryActionButton
 import com.azanahmed.cadreprep.core.designsystem.component.SectionHeader
+import com.azanahmed.cadreprep.core.designsystem.theme.CadrePrepThemeTokens
+import com.azanahmed.cadreprep.core.model.DailyChallengeStatus
+import com.azanahmed.cadreprep.core.model.PracticeMode
+import com.azanahmed.cadreprep.feature.analytics.domain.RecommendationType
 import com.azanahmed.cadreprep.feature.mockexam.domain.MockAttemptStatus
 import com.azanahmed.cadreprep.feature.mockexam.presentation.formatBigDecimalCompact
 import com.azanahmed.cadreprep.feature.mockexam.presentation.formatCountdownMmSs
 import com.azanahmed.cadreprep.feature.mockexam.presentation.formatDurationHuman
 import com.azanahmed.cadreprep.feature.practice.formatDurationMs
+import kotlin.math.roundToInt
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -70,6 +78,11 @@ fun HomeScreen(
     onOpenMocks: () -> Unit = {},
     onResumeMockAttempt: (String) -> Unit = {},
     onOpenMockResult: (String) -> Unit = {},
+    onOpenDailyChallenge: () -> Unit = {},
+    onOpenMistakes: () -> Unit = {},
+    onOpenAnalytics: () -> Unit = {},
+    onOpenPracticeSetup: (mode: PracticeMode, subjectId: String?, topicId: String?) -> Unit = { _, _, _ -> },
+    onOpenPracticeResult: (String) -> Unit = {},
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
 
@@ -397,6 +410,48 @@ fun HomeScreen(
                         }
                     }
 
+                    uiState.latestCompletedPractice?.let { recentPractice ->
+                        item {
+                            Card(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .testTag("home_recent_practice_card"),
+                                shape = MaterialTheme.shapes.large,
+                                colors = CardDefaults.cardColors(
+                                    containerColor = MaterialTheme.colorScheme.surface,
+                                ),
+                                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                            ) {
+                                Column(
+                                    modifier = Modifier.padding(18.dp),
+                                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                                ) {
+                                    Text(
+                                        text = "Recent ${recentPractice.practiceMode.title}",
+                                        style = MaterialTheme.typography.labelLarge,
+                                        color = MaterialTheme.colorScheme.secondary,
+                                    )
+                                    Text(
+                                        text = recentPractice.title,
+                                        style = MaterialTheme.typography.titleMedium,
+                                        color = MaterialTheme.colorScheme.onSurface,
+                                    )
+                                    Text(
+                                        text = "${recentPractice.correctCount}/${recentPractice.totalQuestions} correct (${recentPractice.accuracyPercent}%) • ${formatDurationMs(recentPractice.accumulatedTimeMs)}",
+                                        style = MaterialTheme.typography.bodySmall.copy(fontFeatureSettings = "tnum"),
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    )
+                                    SecondaryActionButton(
+                                        text = "Review Session",
+                                        onClick = { onOpenPracticeResult(recentPractice.sessionId) },
+                                        modifier = Modifier.fillMaxWidth(),
+                                        testTag = "home_recent_practice_button",
+                                    )
+                                }
+                            }
+                        }
+                    }
+
                     uiState.latestSubmittedMock?.let { recentMock ->
                         item {
                             Card(
@@ -500,8 +555,11 @@ fun HomeScreen(
                         }
                     }
 
-                    // 7. Daily Challenge section (honest placeholder)
+                    // 7. Interactive Daily Challenge + PKT Streak section
                     item {
+                        val challenge = uiState.dailyChallenge
+                        val streak = uiState.streak
+                        val semantic = CadrePrepThemeTokens.semanticColors
                         Card(
                             modifier = Modifier
                                 .fillMaxWidth()
@@ -512,39 +570,156 @@ fun HomeScreen(
                             ),
                             border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
                         ) {
-                            Row(
+                            Column(
+                                modifier = Modifier.padding(16.dp),
+                                verticalArrangement = Arrangement.spacedBy(10.dp),
+                            ) {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                ) {
+                                    Surface(
+                                        shape = MaterialTheme.shapes.small,
+                                        color = MaterialTheme.colorScheme.primaryContainer,
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Outlined.CalendarToday,
+                                            contentDescription = null,
+                                            tint = MaterialTheme.colorScheme.onPrimaryContainer,
+                                            modifier = Modifier
+                                                .padding(10.dp)
+                                                .size(20.dp),
+                                        )
+                                    }
+                                    Column(
+                                        modifier = Modifier.weight(1f),
+                                        verticalArrangement = Arrangement.spacedBy(2.dp),
+                                    ) {
+                                        Text(
+                                            text = "Daily Challenge",
+                                            style = MaterialTheme.typography.titleMedium,
+                                            color = MaterialTheme.colorScheme.onSurface,
+                                        )
+                                        Text(
+                                            text = when {
+                                                challenge == null || !challenge.isAvailable -> {
+                                                    challenge?.unavailableReason
+                                                        ?: "Requires at least 10 eligible non-expired questions."
+                                                }
+                                                challenge.status == DailyChallengeStatus.COMPLETED -> {
+                                                    "Completed today • ${challenge.correctCount}/${challenge.questionCount} correct (${challenge.accuracyPercent}%)"
+                                                }
+                                                challenge.status == DailyChallengeStatus.IN_PROGRESS -> {
+                                                    "In progress • ${challenge.answeredCount}/${challenge.questionCount} answered"
+                                                }
+                                                else -> {
+                                                    "${challenge.questionCount} mixed questions ready for ${challenge.dateKey} (PKT)"
+                                                }
+                                            },
+                                            style = MaterialTheme.typography.bodySmall.copy(fontFeatureSettings = "tnum"),
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        )
+                                    }
+                                    Surface(
+                                        shape = MaterialTheme.shapes.small,
+                                        color = if (streak.currentStreakDays > 0) {
+                                            semantic.warningContainer
+                                        } else {
+                                            MaterialTheme.colorScheme.surfaceVariant
+                                        },
+                                    ) {
+                                        Row(
+                                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                                            horizontalArrangement = Arrangement.spacedBy(4.dp),
+                                            verticalAlignment = Alignment.CenterVertically,
+                                        ) {
+                                            Icon(
+                                                imageVector = Icons.Outlined.LocalFireDepartment,
+                                                contentDescription = null,
+                                                tint = if (streak.currentStreakDays > 0) {
+                                                    semantic.warning
+                                                } else {
+                                                    MaterialTheme.colorScheme.onSurfaceVariant
+                                                },
+                                                modifier = Modifier.size(14.dp),
+                                            )
+                                            Text(
+                                                text = "${streak.currentStreakDays}d",
+                                                style = MaterialTheme.typography.labelMedium.copy(fontFeatureSettings = "tnum"),
+                                                color = if (streak.currentStreakDays > 0) {
+                                                    semantic.warning
+                                                } else {
+                                                    MaterialTheme.colorScheme.onSurfaceVariant
+                                                },
+                                                modifier = Modifier.testTag("home_streak_badge"),
+                                            )
+                                        }
+                                    }
+                                }
+
+                                SecondaryActionButton(
+                                    text = when {
+                                        challenge == null || !challenge.isAvailable -> "View Daily Challenge Status"
+                                        challenge.status == DailyChallengeStatus.COMPLETED -> "View Daily Challenge & Streak"
+                                        challenge.status == DailyChallengeStatus.IN_PROGRESS -> "Continue Daily Challenge"
+                                        else -> "Open Daily Challenge"
+                                    },
+                                    onClick = onOpenDailyChallenge,
+                                    modifier = Modifier.fillMaxWidth(),
+                                    testTag = "home_daily_challenge_button",
+                                )
+                            }
+                        }
+                    }
+
+                    // 7b. Deterministic Recommended Practice
+                    uiState.recommendedPractice?.let { rec ->
+                        item {
+                            Card(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .padding(16.dp),
-                                horizontalArrangement = Arrangement.spacedBy(12.dp),
-                                verticalAlignment = Alignment.CenterVertically,
+                                    .testTag("home_recommended_card"),
+                                shape = MaterialTheme.shapes.large,
+                                colors = CardDefaults.cardColors(
+                                    containerColor = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.45f),
+                                ),
+                                border = BorderStroke(1.dp, MaterialTheme.colorScheme.secondary),
                             ) {
-                                Surface(
-                                    shape = MaterialTheme.shapes.small,
-                                    color = MaterialTheme.colorScheme.primaryContainer,
-                                ) {
-                                    Icon(
-                                        imageVector = Icons.Outlined.CalendarToday,
-                                        contentDescription = null,
-                                        tint = MaterialTheme.colorScheme.onPrimaryContainer,
-                                        modifier = Modifier
-                                            .padding(10.dp)
-                                            .size(20.dp),
-                                    )
-                                }
                                 Column(
-                                    modifier = Modifier.weight(1f),
-                                    verticalArrangement = Arrangement.spacedBy(2.dp),
+                                    modifier = Modifier.padding(16.dp),
+                                    verticalArrangement = Arrangement.spacedBy(8.dp),
                                 ) {
                                     Text(
-                                        text = "Daily Challenge",
+                                        text = "Recommended Next Step",
+                                        style = MaterialTheme.typography.labelLarge,
+                                        color = MaterialTheme.colorScheme.secondary,
+                                    )
+                                    Text(
+                                        text = rec.title,
                                         style = MaterialTheme.typography.titleMedium,
                                         color = MaterialTheme.colorScheme.onSurface,
                                     )
                                     Text(
-                                        text = "Daily mixed question sets and study streaks are scheduled for Phase 4. No active streak yet.",
+                                        text = rec.subtitle,
                                         style = MaterialTheme.typography.bodySmall,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    )
+                                    PrimaryActionButton(
+                                        text = rec.actionLabel,
+                                        onClick = {
+                                            when (rec.type) {
+                                                RecommendationType.MISTAKES_REVISION -> onOpenMistakes()
+                                                RecommendationType.WEAK_TOPIC -> {
+                                                    onOpenPracticeSetup(PracticeMode.TOPIC, rec.subjectId, rec.topicId)
+                                                }
+                                                RecommendationType.DAILY_CHALLENGE -> onOpenDailyChallenge()
+                                                RecommendationType.LEAST_PRACTICED_SUBJECT -> {
+                                                    onOpenPracticeSetup(PracticeMode.SUBJECT, rec.subjectId, null)
+                                                }
+                                            }
+                                        },
+                                        testTag = "home_recommended_action_button",
                                     )
                                 }
                             }
@@ -575,19 +750,85 @@ fun HomeScreen(
                         }
                     }
 
-                    // 9. Progress overview placeholder (honest zero-analytics notice until Phase 4)
+                    // 9. Live Progress Overview card linking to Analytics & Mistakes Hub
                     item {
-                        ProgressIndicatorCard(
-                            title = "Progress Overview",
-                            metricSummary = if (uiState.todayAnsweredCount > 0) {
-                                "${uiState.todayAnsweredCount} today"
-                            } else {
-                                "0 attempted"
-                            },
-                            description = "Cross-session analytics charts and weak-topic diagnostics will arrive in Phase 4.",
-                            progressFraction = 0f,
-                            testTag = "home_progress_placeholder_card",
-                        )
+                        val summary = uiState.progressSummary
+                        Card(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .testTag("home_progress_overview_card"),
+                            shape = MaterialTheme.shapes.large,
+                            colors = CardDefaults.cardColors(
+                                containerColor = MaterialTheme.colorScheme.surface,
+                            ),
+                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                        ) {
+                            Column(
+                                modifier = Modifier.padding(16.dp),
+                                verticalArrangement = Arrangement.spacedBy(10.dp),
+                            ) {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically,
+                                ) {
+                                    Text(
+                                        text = "Progress Overview",
+                                        style = MaterialTheme.typography.titleMedium,
+                                        color = MaterialTheme.colorScheme.onSurface,
+                                    )
+                                    Text(
+                                        text = if (summary.totalAnsweredEvents > 0) {
+                                            "${summary.totalAnsweredEvents} answered • ${summary.accuracyPercent.roundToInt()}%"
+                                        } else {
+                                            "0 attempted"
+                                        },
+                                        style = MaterialTheme.typography.labelLarge.copy(fontFeatureSettings = "tnum"),
+                                        color = MaterialTheme.colorScheme.primary,
+                                    )
+                                }
+                                Text(
+                                    text = if (summary.hasActivity) {
+                                        "Study time: ${formatDurationMs(summary.totalStudyTimeMs)} • ${summary.activeMistakesCount} mistake(s) due • ${summary.masteredCount} mastered"
+                                    } else {
+                                        "Complete a Practice drill, Daily Challenge, or Mock Exam to see cross-session accuracy and weak topics."
+                                    },
+                                    style = MaterialTheme.typography.bodySmall.copy(fontFeatureSettings = "tnum"),
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                                ) {
+                                    OutlinedButton(
+                                        onClick = onOpenAnalytics,
+                                        modifier = Modifier
+                                            .weight(1f)
+                                            .testTag("home_open_analytics_button"),
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Outlined.Analytics,
+                                            contentDescription = null,
+                                            modifier = Modifier.padding(end = 6.dp),
+                                        )
+                                        Text("Analytics")
+                                    }
+                                    OutlinedButton(
+                                        onClick = onOpenMistakes,
+                                        modifier = Modifier
+                                            .weight(1f)
+                                            .testTag("home_open_mistakes_button"),
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Outlined.Replay,
+                                            contentDescription = null,
+                                            modifier = Modifier.padding(end = 6.dp),
+                                        )
+                                        Text("Mistakes (${summary.activeMistakesCount})")
+                                    }
+                                }
+                            }
+                        }
                     }
 
                     item {

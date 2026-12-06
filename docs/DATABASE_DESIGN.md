@@ -1,6 +1,6 @@
 # Database Design Specification — CadrePrep
 
-**Document Status:** Phase 2 Live Room v1 Schema (`CadrePrepDatabase`, 20 Tables, `1.json` Exported); Firestore Cloud Layer Scheduled for Phase 5  
+**Document Status:** Phase 4 Live Room v3 Schema (`CadrePrepDatabase`, 31 Tables, `1.json`/`2.json`/`3.json` Exported); Firestore Cloud Layer Scheduled for Phase 5  
 **Scope:** Local Room SQLite Schema (Offline Source of Truth), Cloud Firestore Schema (Named Database `R.string.firestore_database_id`), DataStore Preferences, and Sync Ownership
 
 ---
@@ -8,7 +8,10 @@
 ## 1. Architectural Principles
 
 1. **Dual-Layer Design (Room + Firestore):**
-   - **Room (SQLite) — Implemented in Phase 2 (`CadrePrepDatabase` v1, 20 tables):** Stores full offline catalog taxonomy (`examination_authorities`, `authority_sources`, `exams`, `exam_focus_areas`, `subjects`, `topics`, `exam_configurations`, `syllabi`, `syllabus_entries`), normalized question bank (`questions`, `question_options`, `question_exam_links`), practice state & answers (`practice_sessions`, `practice_session_subject_filters`, `practice_session_questions`, `practice_answers`), candidate interactions (`bookmarks`, `question_reports_outbox`), and seed/pack audit metadata (`seed_metadata`, `installed_content_metadata`), exported cleanly to `app/schemas/com.azanahmed.cadreprep.core.database.CadrePrepDatabase/1.json`.
+   - **Room (SQLite) — Live at `CadrePrepDatabase` v3 (31 tables, non-destructive `MIGRATION_1_2` and `MIGRATION_2_3`):**
+     - *Phase 2 (`version = 1`, `1.json`, 20 tables):* Catalog taxonomy (`examination_authorities`, `authority_sources`, `exams`, `exam_focus_areas`, `subjects`, `topics`, `exam_configurations`, `syllabi`, `syllabus_entries`), normalized question bank (`questions`, `question_options`, `question_exam_links`), practice state & answers (`practice_sessions`, `practice_session_subject_filters`, `practice_session_questions`, `practice_answers`), candidate interactions (`bookmarks`, `question_reports_outbox`), and seed/pack audit metadata (`seed_metadata`, `installed_content_metadata`).
+     - *Phase 3 (`version = 2`, `2.json`, +7 tables):* Mock blueprints & immutable attempt snapshots (`mock_blueprints`, `mock_blueprint_sources`, `mock_sections`, `mock_exam_attempts`, `mock_attempt_sections`, `mock_attempt_questions`, `mock_attempt_answers`).
+     - *Phase 4 (`version = 3`, `3.json`, `identityHash = f12616d55d80384bb4b9c326e1f5f69d`, +4 tables & `practice_sessions.challenge_date_key`):* Immutable chronological attempt ledger (`question_attempt_events`), reduced per-question mastery & revision state (`user_progress`), PKT daily challenge headers (`daily_challenges`), and deterministic daily challenge question lists (`daily_challenge_questions`).
    - **Cloud Firestore (Phase 5 Target):** Stores user account/sync state under `/users/{userId}/...`, lightweight published catalog/pack metadata, daily challenges, and candidate-submitted `questionReports`.
    - **Why `questions` are NOT fetched 1-by-1 from Firestore by mobile clients:** Storing 800–20,000 MCQs as individual Firestore reads per user install would multiply read billing linearly. Instead, `questions` live in Firestore/Admin CMS as the **authoring/publishing source of truth**, are compiled into versioned `.json.gz` `contentPacks`, and are imported atomically into Room on the client.
 2. **Firestore Type-Safety & Rules Parity Conventions:**
@@ -192,21 +195,15 @@
     - `sectionBreakdownJson: String`
   - `startedAtEpochMs: Long`, `submittedAtEpochMs: Long?`, `clientUpdatedAtEpochMs: Long`
 
-### 3.13 `userProgress`
-- **Firestore Path:** `/users/{userId}/userProgress/{questionId}` | **Room Table:** `user_progress`
-- **Purpose:** Per-question mastery & mistake ledger powering Weak Topics and Mistakes Revision without scanning every session row.
-- **Fields:**
-  - `questionId: String`, `userId: String`, `subjectId: String`, `topicId: String`
-  - `attemptsCount: Int`, `correctCount: Int`, `wrongCount: Int`
-  - `consecutiveCorrectOnRetry: Int`
-  - `needsRevision: Boolean` (`true` on wrong answer; cleared after configurable mastery threshold, e.g., 1 or 2 consecutive clean retries)
-  - `lastSelectedOptionId: String?`, `lastCorrect: Boolean`
-  - `avgTimeMs: Long`
-  - `lastAttemptedAtEpochMs: Long`, `clientUpdatedAtEpochMs: Long`
-- **Room Indexes:** `index(needsRevision, subjectId)`, `index(topicId)`, `index(lastAttemptedAtEpochMs)`.
+### 3.13 `userProgress` & `question_attempt_events`
+- **Firestore Path:** `/users/{userId}/userProgress/{questionId}` | **Room Tables (v3):** `question_attempt_events` + `user_progress`
+- **Purpose:** `question_attempt_events` records idempotent chronological attempt events (`event_id = "${source_type}:${source_id}:${question_id}"`, unique index on `(source_type, source_id, question_id)`) across `PRACTICE`, `MOCK_EXAM`, and `DAILY_CHALLENGE` (submitted mocks record answered items only; `IN_PROGRESS` mocks excluded). `UserProgressReducer` deterministically reduces events per `question_id` into `user_progress`.
+- **Room `user_progress` Fields:**
+  - `question_id`, `subject_id`, `topic_id`, `total_attempts`, `correct_count`, `incorrect_count`, `last_attempted_at_epoch_ms`, `total_duration_ms`, `avg_duration_ms`, `needs_revision`, `consecutive_correct_revision` (incremented **only** when `needs_revision == true && is_mistake_revision == true`; mastery cleared at `2` consecutive correct answers setting `mastered_at_epoch_ms`), `last_correct`, `last_incorrect_at_epoch_ms`, `mastered_at_epoch_ms`, `is_development_content`.
+- **Room Indexes (`user_progress`):** `idx_up_revision_subject (needs_revision, subject_id)`, `idx_up_topic (topic_id)`, `idx_up_last_attempted (last_attempted_at_epoch_ms)`, `idx_up_subject_revision (subject_id, needs_revision)`.
 
 ### 3.14 `studyGoals`
-- **Firestore Path:** `/users/{userId}/studyGoals/{goalId}` | **Room Table:** `study_goals`
+- **Firestore Path:** `/users/{userId}/studyGoals/{goalId}` | **Room Table (Phase 5+ Sync Target; currently DataStore `daily_question_target`):** `study_goals`
 - **Fields:**
   - `goalId: String` (e.g., `"default"`), `userId: String`
   - `dailyQuestionTarget: Int` (e.g., `25`), `dailyMinutesTarget: Int` (e.g., `30`)
@@ -215,9 +212,9 @@
 
 ### 3.15 `dailyChallenges`
 - **Firestore Path:** `/dailyChallenges/{dateKey}` (Catalog) & `/users/{userId}/dailyChallengeAttempts/{dateKey}` (User completion)
-- **Room Tables:** `daily_challenges`, `daily_challenge_attempts`
-- **Catalog Fields (`dailyChallenges`):** `dateKey: String` (`"YYYY-MM-DD"`), `title: String`, `questionIds: List<String>`, `packVersionRef: Int`, `publishedAt: Timestamp?`
-- **User Attempt Fields:** `dateKey: String`, `userId: String`, `completed: Boolean`, `score: Int`, `totalQuestions: Int`, `timeSpentMs: Long`, `completedAtEpochMs: Long?`, `clientUpdatedAtEpochMs: Long`
+- **Room Tables (v3):** `daily_challenges`, `daily_challenge_questions` (linked via `practice_sessions.challenge_date_key` & `daily_challenges.practice_session_id`)
+- **Room `daily_challenges` Fields:** `date_key` (`YYYY-MM-DD` in `Asia/Karachi` PKT), `challenge_id`, `is_development_content`, `question_count` (fixed `10`), `practice_session_id` (nullable FK to `practice_sessions.session_id`), `status` (`NOT_STARTED` | `IN_PROGRESS` | `COMPLETED`), `correct_count`, `wrong_count`, `unanswered_count`, `duration_ms`, `created_at_epoch_ms`, `started_at_epoch_ms`, `completed_at_epoch_ms`.
+- **Room `daily_challenge_questions` Fields:** `(date_key, order_index)` PK, `question_id` FK, unique index `(date_key, question_id)`.
 
 ### 3.16 `contentPacks`
 - **Firestore Path:** `/contentPacks/{packId}` | **Room Table:** `content_packs` (plus `installed_pack_state`)
