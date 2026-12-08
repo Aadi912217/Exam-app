@@ -15,6 +15,7 @@ import com.azanahmed.cadreprep.core.database.entity.MockBlueprintSourceEntity
 import com.azanahmed.cadreprep.core.database.entity.MockBlueprintWithRelations
 import com.azanahmed.cadreprep.core.database.entity.MockExamAttemptEntity
 import com.azanahmed.cadreprep.core.database.entity.MockSectionEntity
+import com.azanahmed.cadreprep.core.model.OwnerScope
 import com.azanahmed.cadreprep.feature.mockexam.domain.MockAttemptStatus
 import kotlinx.coroutines.flow.Flow
 
@@ -80,39 +81,46 @@ interface MockExamDao {
     @Query(
         """
         SELECT * FROM mock_exam_attempts
-        WHERE status IN ('IN_PROGRESS', 'READY')
+        WHERE owner_id = :ownerId AND status IN ('IN_PROGRESS', 'READY')
         ORDER BY COALESCE(last_updated_epoch_ms, created_at_epoch_ms) DESC
         LIMIT 1
         """,
     )
-    fun observeLatestActiveAttempt(): Flow<MockExamAttemptEntity?>
+    fun observeLatestActiveAttempt(ownerId: String = OwnerScope.GUEST_OWNER_ID): Flow<MockExamAttemptEntity?>
 
     @Query(
         """
         SELECT * FROM mock_exam_attempts
-        WHERE status IN ('IN_PROGRESS', 'READY')
+        WHERE owner_id = :ownerId AND status IN ('IN_PROGRESS', 'READY')
         ORDER BY COALESCE(last_updated_epoch_ms, created_at_epoch_ms) DESC
         """,
     )
-    suspend fun getActiveAttempts(): List<MockExamAttemptEntity>
+    suspend fun getActiveAttempts(ownerId: String = OwnerScope.GUEST_OWNER_ID): List<MockExamAttemptEntity>
 
     @Query(
         """
         SELECT * FROM mock_exam_attempts
-        WHERE status IN ('SUBMITTED', 'AUTO_SUBMITTED')
+        WHERE owner_id = :ownerId AND status IN ('SUBMITTED', 'AUTO_SUBMITTED')
         ORDER BY COALESCE(submitted_at_epoch_ms, created_at_epoch_ms) DESC
         LIMIT 1
         """,
     )
-    fun observeLatestSubmittedAttempt(): Flow<MockExamAttemptEntity?>
+    fun observeLatestSubmittedAttempt(ownerId: String = OwnerScope.GUEST_OWNER_ID): Flow<MockExamAttemptEntity?>
 
     @Query(
         """
         SELECT * FROM mock_exam_attempts
+        WHERE owner_id = :ownerId
         ORDER BY created_at_epoch_ms DESC
         """,
     )
-    fun observeAllAttempts(): Flow<List<MockExamAttemptEntity>>
+    fun observeAllAttempts(ownerId: String = OwnerScope.GUEST_OWNER_ID): Flow<List<MockExamAttemptEntity>>
+
+    @Query("SELECT * FROM mock_exam_attempts WHERE owner_id = :ownerId ORDER BY created_at_epoch_ms ASC")
+    suspend fun getAllAttemptsForOwner(ownerId: String): List<MockExamAttemptEntity>
+
+    @Query("UPDATE mock_blueprints SET publication_status = 'ARCHIVED' WHERE blueprint_id IN (:blueprintIds)")
+    suspend fun archiveBlueprintsByIds(blueprintIds: List<String>)
 
     @Transaction
     @Query("SELECT * FROM mock_exam_attempts WHERE attempt_id = :attemptId")
@@ -165,6 +173,7 @@ interface MockExamDao {
             last_known_remaining_ms = :remainingMs,
             last_updated_elapsed_realtime_ms = :elapsedRealtimeMs,
             last_updated_epoch_ms = :epochMs,
+            updated_at_epoch_ms = :epochMs,
             time_used_seconds = :timeUsedSeconds,
             clock_anomaly_detected = :clockAnomalyDetected,
             clock_anomaly_reason = :clockAnomalyReason
@@ -190,6 +199,7 @@ interface MockExamDao {
             last_known_remaining_ms = :remainingMs,
             last_updated_elapsed_realtime_ms = :elapsedRealtimeMs,
             last_updated_epoch_ms = :submittedAtEpochMs,
+            updated_at_epoch_ms = :submittedAtEpochMs,
             time_used_seconds = :timeUsedSeconds,
             clock_anomaly_detected = :clockAnomalyDetected,
             clock_anomaly_reason = :clockAnomalyReason,

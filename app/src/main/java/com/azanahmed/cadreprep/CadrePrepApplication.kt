@@ -16,7 +16,9 @@ class CadrePrepApplication : Application() {
     override fun onCreate() {
         super.onCreate()
         appContainer = DefaultAppContainer(applicationContext)
+        appContainer.syncOrchestrator.startObservingConnectivity()
         applicationScope.launch(appContainer.dispatchers.io) {
+            appContainer.activeOwnerProvider.ensureInitialized()
             appContainer.seedImporter.ensureSeeded()
         }
     }

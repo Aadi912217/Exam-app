@@ -7,6 +7,7 @@ import androidx.room.ForeignKey
 import androidx.room.Index
 import androidx.room.PrimaryKey
 import androidx.room.Relation
+import com.azanahmed.cadreprep.core.model.OwnerScope
 import com.azanahmed.cadreprep.feature.mockexam.domain.MockAttemptStatus
 import com.azanahmed.cadreprep.feature.mockexam.domain.MockBlueprintPublicationStatus
 import com.azanahmed.cadreprep.feature.mockexam.domain.MockBlueprintType
@@ -184,6 +185,8 @@ data class MockBlueprintWithRelations(
     indices = [
         Index(name = "idx_mock_attempts_status_updated", value = ["status", "last_updated_epoch_ms"]),
         Index(name = "idx_mock_attempts_submitted_at", value = ["submitted_at_epoch_ms"]),
+        Index(name = "idx_mock_attempts_owner_status_updated", value = ["owner_id", "status", "last_updated_epoch_ms"]),
+        Index(name = "idx_mock_attempts_owner_submitted", value = ["owner_id", "submitted_at_epoch_ms"]),
     ],
 )
 data class MockExamAttemptEntity(
@@ -262,6 +265,10 @@ data class MockExamAttemptEntity(
     val unansweredCount: Int,
     @ColumnInfo(name = "created_at_epoch_ms")
     val createdAtEpochMs: Long,
+    @ColumnInfo(name = "owner_id", defaultValue = "'guest_local'")
+    val ownerId: String = OwnerScope.GUEST_OWNER_ID,
+    @ColumnInfo(name = "updated_at_epoch_ms", defaultValue = "0")
+    val updatedAtEpochMs: Long = lastUpdatedEpochMs ?: createdAtEpochMs,
 )
 
 @Entity(

@@ -23,6 +23,22 @@ import com.azanahmed.cadreprep.core.datastore.DataStorePreferencesRepository
 import com.azanahmed.cadreprep.core.datastore.PreferencesRepository
 import com.azanahmed.cadreprep.core.domain.RebuildUserProgressUseCase
 import com.azanahmed.cadreprep.core.domain.RecordQuestionAttemptUseCase
+import com.azanahmed.cadreprep.core.firebase.FirebaseEnvironment
+import com.azanahmed.cadreprep.core.network.AndroidConnectivityMonitor
+import com.azanahmed.cadreprep.core.network.ConnectivityMonitor
+import com.azanahmed.cadreprep.core.sync.ActiveOwnerProvider
+import com.azanahmed.cadreprep.core.sync.FirestoreRemoteSyncGateway
+import com.azanahmed.cadreprep.core.sync.RemoteSyncGateway
+import com.azanahmed.cadreprep.core.sync.RoomActiveOwnerProvider
+import com.azanahmed.cadreprep.core.sync.RoomSyncOutboxWriter
+import com.azanahmed.cadreprep.core.sync.SyncOrchestrator
+import com.azanahmed.cadreprep.core.sync.SyncOutboxWriter
+import com.azanahmed.cadreprep.core.sync.SyncRepository
+import com.azanahmed.cadreprep.feature.account.data.AccountRepository
+import com.azanahmed.cadreprep.feature.account.data.FirebaseGoogleAuthGateway
+import com.azanahmed.cadreprep.feature.account.data.GoogleAuthGateway
+import com.azanahmed.cadreprep.feature.account.domain.AccountDeletionUseCase
+import com.azanahmed.cadreprep.feature.account.domain.AccountMergeUseCase
 import com.azanahmed.cadreprep.feature.analytics.data.AnalyticsRepository
 import com.azanahmed.cadreprep.feature.analytics.data.RoomAnalyticsRepository
 import com.azanahmed.cadreprep.feature.dailychallenge.data.DailyChallengeRepository
@@ -36,9 +52,17 @@ import com.azanahmed.cadreprep.feature.mockexam.domain.MockBlueprintRepository
 import com.azanahmed.cadreprep.feature.mockexam.domain.RestoreActiveMockAttemptUseCase
 import com.azanahmed.cadreprep.feature.mockexam.domain.ScoreMockAttemptUseCase
 import com.azanahmed.cadreprep.feature.mockexam.domain.StartMockAttemptUseCase
+import com.azanahmed.cadreprep.feature.packs.data.ContentPackCatalogDataSource
+import com.azanahmed.cadreprep.feature.packs.data.ContentPackRepository
+import com.azanahmed.cadreprep.feature.packs.data.FirebaseHostingCatalogDataSource
+import com.azanahmed.cadreprep.feature.packs.data.OkHttpPackDownloader
+import com.azanahmed.cadreprep.feature.packs.data.PackDownloader
+import com.azanahmed.cadreprep.feature.packs.data.PackInstaller
+import com.azanahmed.cadreprep.feature.packs.domain.PackRemovalUseCase
 import com.azanahmed.cadreprep.feature.revision.data.RoomRevisionRepository
 import com.azanahmed.cadreprep.feature.revision.domain.RevisionRepository
 import com.azanahmed.cadreprep.feature.revision.domain.StartMistakesRevisionUseCase
+import okhttp3.OkHttpClient
 
 interface AppContainer {
     val dispatchers: AppDispatchers
@@ -46,6 +70,22 @@ interface AppContainer {
     val isDebugContentAllowed: Boolean
     val database: CadrePrepDatabase
     val seedImporter: SeedImporter
+    val activeOwnerProvider: ActiveOwnerProvider
+    val syncOutboxWriter: SyncOutboxWriter
+    val firebaseEnvironment: FirebaseEnvironment
+    val connectivityMonitor: ConnectivityMonitor
+    val googleAuthGateway: GoogleAuthGateway
+    val remoteSyncGateway: RemoteSyncGateway
+    val syncRepository: SyncRepository
+    val syncOrchestrator: SyncOrchestrator
+    val accountMergeUseCase: AccountMergeUseCase
+    val accountDeletionUseCase: AccountDeletionUseCase
+    val accountRepository: AccountRepository
+    val packCatalogDataSource: ContentPackCatalogDataSource
+    val packDownloader: PackDownloader
+    val packInstaller: PackInstaller
+    val packRemovalUseCase: PackRemovalUseCase
+    val contentPackRepository: ContentPackRepository
     val preferencesRepository: PreferencesRepository
     val directoryRepository: DirectoryRepository
     val questionRepository: QuestionRepository
@@ -71,26 +111,188 @@ interface AppContainer {
 class DefaultAppContainer(
     context: Context,
 ) : AppContainer {
+    private val appContext = context.applicationContext
+
     override val dispatchers: AppDispatchers = AppDispatchers()
 
-    override val clock: AppClock = SystemAppClock(context.applicationContext)
+    override val clock: AppClock = SystemAppClock(appContext)
 
     override val isDebugContentAllowed: Boolean = BuildConfig.DEBUG
 
-    override val database: CadrePrepDatabase = CadrePrepDatabase.create(context)
+    override val database: CadrePrepDatabase = CadrePrepDatabase.create(appContext)
 
     override val seedImporter: SeedImporter = SeedImporter(
-        context = context.applicationContext,
+        context = appContext,
         database = database,
         dispatchers = dispatchers,
         clock = clock,
         isDebugContentAllowed = isDebugContentAllowed,
     )
 
-    private val preferencesDataStore = DataStorePreferencesRepository.createDataStore(context)
+    override val activeOwnerProvider: ActiveOwnerProvider =
+        RoomActiveOwnerProvider(
+            accountDao = database.accountDao(),
+            clock = clock,
+        )
+
+    override val firebaseEnvironment: FirebaseEnvironment = FirebaseEnvironment(appContext)
+
+    override val connectivityMonitor: ConnectivityMonitor = AndroidConnectivityMonitor(appContext)
+
+    override val googleAuthGateway: GoogleAuthGateway =
+        FirebaseGoogleAuthGateway(
+            appContext = appContext,
+            firebaseEnvironment = firebaseEnvironment,
+        )
+
+    override val remoteSyncGateway: RemoteSyncGateway =
+        FirestoreRemoteSyncGateway(firebaseEnvironment = firebaseEnvironment)
+
+    override val syncRepository: SyncRepository =
+        SyncRepository(
+            database = database,
+            accountDao = database.accountDao(),
+            syncDao = database.syncDao(),
+            questionDao = database.questionDao(),
+            progressDao = database.progressDao(),
+            practiceDao = database.practiceDao(),
+            mockExamDao = database.mockExamDao(),
+            dailyChallengeDao = database.dailyChallengeDao(),
+            interactionDao = database.interactionDao(),
+            activeOwnerProvider = activeOwnerProvider,
+            remoteSyncGateway = remoteSyncGateway,
+            connectivityMonitor = connectivityMonitor,
+            dispatchers = dispatchers,
+            clock = clock,
+        )
+
+    override val syncOrchestrator: SyncOrchestrator =
+        SyncOrchestrator(
+            context = appContext,
+            activeOwnerProvider = activeOwnerProvider,
+            accountDao = database.accountDao(),
+            syncRepository = syncRepository,
+            connectivityMonitor = connectivityMonitor,
+            dispatchers = dispatchers,
+        )
+
+    override val syncOutboxWriter: SyncOutboxWriter =
+        RoomSyncOutboxWriter(
+            syncDao = database.syncDao(),
+            clock = clock,
+            onEnqueued = { ownerId -> syncOrchestrator.requestBackgroundSync(ownerId) },
+        )
+
+    override val accountMergeUseCase: AccountMergeUseCase =
+        AccountMergeUseCase(
+            database = database,
+            accountDao = database.accountDao(),
+            syncDao = database.syncDao(),
+            ownerDataDao = database.ownerDataDao(),
+            practiceDao = database.practiceDao(),
+            mockExamDao = database.mockExamDao(),
+            progressDao = database.progressDao(),
+            interactionDao = database.interactionDao(),
+            dailyChallengeDao = database.dailyChallengeDao(),
+            questionDao = database.questionDao(),
+            syncOutboxWriter = syncOutboxWriter,
+            dispatchers = dispatchers,
+            clock = clock,
+        )
+
+    override val accountDeletionUseCase: AccountDeletionUseCase =
+        AccountDeletionUseCase(
+            database = database,
+            accountDao = database.accountDao(),
+            syncDao = database.syncDao(),
+            ownerDataDao = database.ownerDataDao(),
+            activeOwnerProvider = activeOwnerProvider,
+            googleAuthGateway = googleAuthGateway,
+            remoteSyncGateway = remoteSyncGateway,
+            dispatchers = dispatchers,
+        )
+
+    override val accountRepository: AccountRepository =
+        AccountRepository(
+            accountDao = database.accountDao(),
+            syncDao = database.syncDao(),
+            activeOwnerProvider = activeOwnerProvider,
+            googleAuthGateway = googleAuthGateway,
+            accountMergeUseCase = accountMergeUseCase,
+            accountDeletionUseCase = accountDeletionUseCase,
+            syncScheduler = syncOrchestrator,
+            dispatchers = dispatchers,
+            clock = clock,
+        )
+
+    private val preferencesDataStore = DataStorePreferencesRepository.createDataStore(appContext)
 
     override val preferencesRepository: PreferencesRepository =
-        DataStorePreferencesRepository(preferencesDataStore)
+        DataStorePreferencesRepository(
+            dataStore = preferencesDataStore,
+            accountDao = database.accountDao(),
+            activeOwnerProvider = activeOwnerProvider,
+            syncOutboxWriter = syncOutboxWriter,
+            clock = clock,
+        )
+
+    private val okHttpClient = OkHttpClient()
+
+    override val packCatalogDataSource: ContentPackCatalogDataSource =
+        FirebaseHostingCatalogDataSource(
+            okHttpClient = okHttpClient,
+            firebaseEnvironment = firebaseEnvironment,
+            remoteSyncGateway = remoteSyncGateway,
+            dispatchers = dispatchers,
+        )
+
+    override val packDownloader: PackDownloader =
+        OkHttpPackDownloader(
+            context = appContext,
+            okHttpClient = okHttpClient,
+            dispatchers = dispatchers,
+        )
+
+    override val packInstaller: PackInstaller =
+        PackInstaller(
+            database = database,
+            catalogDao = database.catalogDao(),
+            questionDao = database.questionDao(),
+            mockExamDao = database.mockExamDao(),
+            contentPackDao = database.contentPackDao(),
+            seedMetadataDao = database.seedMetadataDao(),
+            activeOwnerProvider = activeOwnerProvider,
+            syncOutboxWriter = syncOutboxWriter,
+            dispatchers = dispatchers,
+            clock = clock,
+        )
+
+    override val packRemovalUseCase: PackRemovalUseCase =
+        PackRemovalUseCase(
+            database = database,
+            contentPackDao = database.contentPackDao(),
+            questionDao = database.questionDao(),
+            seedMetadataDao = database.seedMetadataDao(),
+            packDownloader = packDownloader,
+            activeOwnerProvider = activeOwnerProvider,
+            syncOutboxWriter = syncOutboxWriter,
+            dispatchers = dispatchers,
+            clock = clock,
+        )
+
+    override val contentPackRepository: ContentPackRepository =
+        ContentPackRepository(
+            context = appContext,
+            contentPackDao = database.contentPackDao(),
+            catalogDataSource = packCatalogDataSource,
+            packDownloader = packDownloader,
+            packInstaller = packInstaller,
+            packRemovalUseCase = packRemovalUseCase,
+            preferencesRepository = preferencesRepository,
+            connectivityMonitor = connectivityMonitor,
+            dispatchers = dispatchers,
+            clock = clock,
+        )
 
     override val directoryRepository: DirectoryRepository =
         RoomCatalogRepository(
@@ -113,6 +315,8 @@ class DefaultAppContainer(
             progressDao = database.progressDao(),
             dispatchers = dispatchers,
             clock = clock,
+            activeOwnerProvider = activeOwnerProvider,
+            syncOutboxWriter = syncOutboxWriter,
         )
 
     override val recordQuestionAttemptUseCase: RecordQuestionAttemptUseCase =
@@ -133,6 +337,8 @@ class DefaultAppContainer(
             questionProgressRepository = questionProgressRepository,
             dispatchers = dispatchers,
             clock = clock,
+            activeOwnerProvider = activeOwnerProvider,
+            syncOutboxWriter = syncOutboxWriter,
         )
 
     override val bookmarkRepository: BookmarkRepository =
@@ -141,6 +347,9 @@ class DefaultAppContainer(
             isDebugContentAllowed = isDebugContentAllowed,
             dispatchers = dispatchers,
             clock = clock,
+            activeOwnerProvider = activeOwnerProvider,
+            questionDao = database.questionDao(),
+            syncOutboxWriter = syncOutboxWriter,
         )
 
     override val questionReportRepository: QuestionReportRepository =
@@ -148,6 +357,9 @@ class DefaultAppContainer(
             interactionDao = database.interactionDao(),
             dispatchers = dispatchers,
             clock = clock,
+            activeOwnerProvider = activeOwnerProvider,
+            questionDao = database.questionDao(),
+            syncOutboxWriter = syncOutboxWriter,
         )
 
     override val revisionRepository: RevisionRepository =
@@ -155,6 +367,7 @@ class DefaultAppContainer(
             revisionDao = database.revisionDao(),
             questionRepository = questionRepository,
             dispatchers = dispatchers,
+            activeOwnerProvider = activeOwnerProvider,
         )
 
     override val startMistakesRevisionUseCase: StartMistakesRevisionUseCase =
@@ -171,6 +384,7 @@ class DefaultAppContainer(
             questionRepository = questionRepository,
             dispatchers = dispatchers,
             clock = clock,
+            activeOwnerProvider = activeOwnerProvider,
         )
 
     override val dailyChallengeRepository: DailyChallengeRepository =
@@ -183,6 +397,7 @@ class DefaultAppContainer(
             seedImporter = seedImporter,
             dispatchers = dispatchers,
             clock = clock,
+            activeOwnerProvider = activeOwnerProvider,
         )
 
     override val scoreMockAttemptUseCase: ScoreMockAttemptUseCase = ScoreMockAttemptUseCase()
@@ -209,6 +424,8 @@ class DefaultAppContainer(
             dispatchers = dispatchers,
             clock = clock,
             scoreUseCase = scoreMockAttemptUseCase,
+            activeOwnerProvider = activeOwnerProvider,
+            syncOutboxWriter = syncOutboxWriter,
         )
 
     override val startMockAttemptUseCase: StartMockAttemptUseCase =

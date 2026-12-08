@@ -16,7 +16,10 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowRight
+import androidx.compose.material.icons.outlined.DownloadForOffline
 import androidx.compose.material.icons.outlined.PersonOutline
+import androidx.compose.material.icons.outlined.VerifiedUser
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
@@ -48,6 +51,8 @@ fun SettingsScreen(
     viewModel: SettingsViewModel,
     onNavigateBack: () -> Unit,
     modifier: Modifier = Modifier,
+    onOpenAccount: () -> Unit = {},
+    onOpenContentPacks: () -> Unit = {},
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
 
@@ -59,7 +64,7 @@ fun SettingsScreen(
         topBar = {
             CadrePrepTopBar(
                 title = "Settings",
-                subtitle = "Local preferences & app info",
+                subtitle = "Account, offline packs & preferences",
                 onNavigateBack = onNavigateBack,
             )
         },
@@ -171,12 +176,16 @@ fun SettingsScreen(
                     }
                 }
 
-                // Guest mode info (honest, no fake cloud sync)
+                // Account, Cloud Sync & Offline Content Packs
                 item {
-                    SectionHeader(title = "Workspace Mode")
+                    SectionHeader(
+                        title = "Account & Offline Content",
+                        subtitle = "Optional Google Cloud Backup and downloadable verified packs",
+                    )
                 }
                 item {
                     Card(
+                        onClick = onOpenAccount,
                         modifier = Modifier
                             .fillMaxWidth()
                             .testTag("settings_guest_mode_card"),
@@ -187,27 +196,97 @@ fun SettingsScreen(
                         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
                     ) {
                         Row(
-                            modifier = Modifier.padding(16.dp),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(16.dp)
+                                .testTag("settings_account_row"),
                             horizontalArrangement = Arrangement.spacedBy(12.dp),
-                            verticalAlignment = Alignment.Top,
+                            verticalAlignment = Alignment.CenterVertically,
                         ) {
                             Icon(
-                                imageVector = Icons.Outlined.PersonOutline,
+                                imageVector = if (uiState.accountProfile.isGuest) {
+                                    Icons.Outlined.PersonOutline
+                                } else {
+                                    Icons.Outlined.VerifiedUser
+                                },
                                 contentDescription = null,
                                 tint = MaterialTheme.colorScheme.secondary,
                             )
-                            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                            Column(
+                                modifier = Modifier.weight(1f),
+                                verticalArrangement = Arrangement.spacedBy(4.dp),
+                            ) {
                                 Text(
-                                    text = "Local Guest Mode",
+                                    text = if (uiState.accountProfile.isGuest) {
+                                        stringResource(R.string.sync_guest_mode_title)
+                                    } else {
+                                        uiState.accountProfile.displayLabel
+                                    },
                                     style = MaterialTheme.typography.titleSmall,
                                     color = MaterialTheme.colorScheme.onSurface,
                                 )
                                 Text(
-                                    text = "Your preferences are stored locally on this device using DataStore. Optional Google account linking and cloud sync are planned for Phase 5.",
+                                    text = if (uiState.accountProfile.isGuest) {
+                                        "Local Guest Mode active • Tap to optionally sign in with Google & enable Cloud Sync."
+                                    } else {
+                                        "${uiState.accountProfile.email ?: "Google Account"} • Pending queue: ${uiState.syncStatus.pendingOpsCount}"
+                                    },
                                     style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 )
                             }
+                            Icon(
+                                imageVector = Icons.AutoMirrored.Outlined.KeyboardArrowRight,
+                                contentDescription = stringResource(R.string.account_settings_title),
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                    }
+                }
+                item {
+                    Card(
+                        onClick = onOpenContentPacks,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .testTag("settings_packs_row"),
+                        shape = MaterialTheme.shapes.large,
+                        colors = CardDefaults.cardColors(
+                            containerColor = MaterialTheme.colorScheme.surface,
+                        ),
+                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                    ) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(16.dp),
+                            horizontalArrangement = Arrangement.spacedBy(12.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Icon(
+                                imageVector = Icons.Outlined.DownloadForOffline,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.primary,
+                            )
+                            Column(
+                                modifier = Modifier.weight(1f),
+                                verticalArrangement = Arrangement.spacedBy(4.dp),
+                            ) {
+                                Text(
+                                    text = stringResource(R.string.content_packs_title),
+                                    style = MaterialTheme.typography.titleSmall,
+                                    color = MaterialTheme.colorScheme.onSurface,
+                                )
+                                Text(
+                                    text = "${uiState.installedPacksCount} verified pack(s) installed • 100% free offline study packs",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
+                            Icon(
+                                imageVector = Icons.AutoMirrored.Outlined.KeyboardArrowRight,
+                                contentDescription = stringResource(R.string.content_packs_title),
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
                         }
                     }
                 }

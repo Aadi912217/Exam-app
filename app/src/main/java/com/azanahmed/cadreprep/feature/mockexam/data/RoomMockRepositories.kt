@@ -17,6 +17,9 @@ import com.azanahmed.cadreprep.core.database.repository.QuestionRepository
 import com.azanahmed.cadreprep.core.database.seed.SeedImporter
 import com.azanahmed.cadreprep.core.model.AttemptFilter
 import com.azanahmed.cadreprep.core.model.AttemptSourceType
+import com.azanahmed.cadreprep.core.model.OwnerScope
+import com.azanahmed.cadreprep.core.sync.ActiveOwnerProvider
+import com.azanahmed.cadreprep.core.sync.SyncOutboxWriter
 import com.azanahmed.cadreprep.feature.mockexam.domain.BlueprintValidationResult
 import com.azanahmed.cadreprep.feature.mockexam.domain.ClockAnomalyType
 import com.azanahmed.cadreprep.feature.mockexam.domain.ClockRecoveryPolicy
@@ -41,10 +44,13 @@ import com.azanahmed.cadreprep.feature.mockexam.domain.ScoreMockAttemptUseCase
 import java.math.BigDecimal
 import java.util.UUID
 import kotlin.random.Random
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.emitAll
+import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.withContext
@@ -198,6 +204,7 @@ class RoomMockBlueprintRepository(
         }
 }
 
+@OptIn(ExperimentalCoroutinesApi::class)
 class RoomMockAttemptRepository(
     private val database: CadrePrepDatabase,
     private val mockExamDao: MockExamDao,
@@ -211,37 +218,61 @@ class RoomMockAttemptRepository(
     private val validator: MockBlueprintValidator = MockBlueprintValidator(),
     private val scoreUseCase: ScoreMockAttemptUseCase = ScoreMockAttemptUseCase(),
     private val clockPolicy: ClockRecoveryPolicy = ClockRecoveryPolicy(),
+    private val activeOwnerProvider: ActiveOwnerProvider? = null,
+    private val syncOutboxWriter: SyncOutboxWriter? = null,
 ) : MockAttemptRepository {
 
     private val getRemainingTimeUseCase = GetRemainingTimeUseCase(clock, clockPolicy)
 
+    private fun ownerIdFlow(): Flow<String> =
+        activeOwnerProvider?.activeOwnerId ?: flowOf(OwnerScope.GUEST_OWNER_ID)
+
+    private suspend fun currentOwnerId(): String =
+        activeOwnerProvider?.ensureInitialized() ?: OwnerScope.GUEST_OWNER_ID
+
     override fun observeActiveInProgressAttempt(): Flow<MockExamAttempt?> =
-        mockExamDao.observeLatestActiveAttempt()
+        ownerIdFlow()
+            .flatMapLatest { ownerId ->
+                mockExamDao.observeLatestActiveAttempt(ownerId)
+            }
             .map { it?.toDomain() }
             .flowOn(dispatchers.io)
 
     override fun observeLatestSubmittedAttempt(): Flow<MockExamAttempt?> =
-        mockExamDao.observeLatestSubmittedAttempt()
+        ownerIdFlow()
+            .flatMapLatest { ownerId ->
+                mockExamDao.observeLatestSubmittedAttempt(ownerId)
+            }
             .map { it?.toDomain() }
             .flowOn(dispatchers.io)
 
     override fun observeAllAttempts(): Flow<List<MockExamAttempt>> =
-        mockExamDao.observeAllAttempts()
+        ownerIdFlow()
+            .flatMapLatest { ownerId ->
+                mockExamDao.observeAllAttempts(ownerId)
+            }
             .map { list -> list.map { it.toDomain() } }
             .flowOn(dispatchers.io)
 
     override fun observeAttemptDetail(attemptId: String): Flow<MockAttemptDetail?> =
-        combine(
-            mockExamDao.observeAttemptWithRelations(attemptId),
-            interactionDao.observeBookmarkedQuestionIds(),
-        ) { rel, bookmarkedIds ->
-            if (rel == null) null else buildAttemptDetail(rel, bookmarkedIds.toSet())
+        ownerIdFlow().flatMapLatest { ownerId ->
+            combine(
+                mockExamDao.observeAttemptWithRelations(attemptId),
+                interactionDao.observeBookmarkedQuestionIds(ownerId),
+            ) { rel, bookmarkedIds ->
+                if (rel == null || rel.attempt.ownerId != ownerId) {
+                    null
+                } else {
+                    buildAttemptDetail(rel, bookmarkedIds.toSet())
+                }
+            }
         }.flowOn(dispatchers.io)
 
     override suspend fun createAndStartAttemptFromBlueprint(blueprintId: String): Result<MockExamAttempt> =
         withContext(dispatchers.io) {
             runCatching {
                 seedImporter.ensureSeeded()
+                val ownerId = currentOwnerId()
                 val blueprintRel = mockExamDao.getBlueprintWithRelations(blueprintId)
                     ?: throw MockBlueprintValidationException("Mock blueprint $blueprintId not found.")
                 val blueprint = blueprintRel.toDomain()
@@ -293,8 +324,7 @@ class RoomMockAttemptRepository(
                     )
                 }
 
-                val isDevSimulation = loadedQuestions.any { it.isDevelopmentSample } ||
-                    questionRepository.isDebugContentAllowed
+                val isDevSimulation = loadedQuestions.any { !it.isProductionApproved }
 
                 val attemptId = UUID.randomUUID().toString()
                 val nowEpoch = clock.nowEpochMs()
@@ -345,6 +375,8 @@ class RoomMockAttemptRepository(
                     incorrectCount = 0,
                     unansweredCount = allPickedIds.size,
                     createdAtEpochMs = nowEpoch,
+                    ownerId = ownerId,
+                    updatedAtEpochMs = nowEpoch,
                 )
 
                 val sectionEntities = selectedBySection.map { (section, _) ->
@@ -612,7 +644,8 @@ class RoomMockAttemptRepository(
 
     override suspend fun finalizeExpiredActiveAttempts(): List<MockAttemptResult> =
         withContext(dispatchers.io) {
-            val active = mockExamDao.getActiveAttempts()
+            val ownerId = currentOwnerId()
+            val active = mockExamDao.getActiveAttempts(ownerId)
             val results = mutableListOf<MockAttemptResult>()
             active.forEach { entity ->
                 val domain = entity.toDomain()
@@ -713,6 +746,7 @@ class RoomMockAttemptRepository(
             unansweredCount = result.unansweredCount,
         )
         if (updatedRows > 0) {
+            val attemptOwnerId = rel.attempt.ownerId
             val answeredInputs = detail.questions.mapNotNull { item ->
                 val answer = item.answer ?: return@mapNotNull null
                 val selectedOptionId = answer.selectedOptionId ?: return@mapNotNull null
@@ -724,9 +758,14 @@ class RoomMockAttemptRepository(
                     answeringDurationMs = answer.answeringDurationMs,
                     answeredAtEpochMs = nowEpoch,
                     isMistakeRevision = false,
+                    ownerIdOverride = attemptOwnerId,
                 )
             }
             questionProgressRepository.recordAttemptsInsideTransaction(answeredInputs)
+            val finalizedEntity = mockExamDao.getAttemptEntity(attemptId)
+            if (finalizedEntity != null) {
+                syncOutboxWriter?.enqueueMockAttempt(attemptOwnerId, finalizedEntity)
+            }
         }
         return result
     }

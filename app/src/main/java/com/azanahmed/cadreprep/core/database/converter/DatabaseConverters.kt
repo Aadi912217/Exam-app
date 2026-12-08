@@ -166,4 +166,52 @@ class DatabaseConverters {
     fun toDailyChallengeStatus(value: String): com.azanahmed.cadreprep.core.model.DailyChallengeStatus =
         runCatching { com.azanahmed.cadreprep.core.model.DailyChallengeStatus.valueOf(value) }
             .getOrDefault(com.azanahmed.cadreprep.core.model.DailyChallengeStatus.NOT_STARTED)
+
+    @TypeConverter
+    fun fromMergeStatus(value: com.azanahmed.cadreprep.core.model.MergeStatus): String = value.name
+
+    @TypeConverter
+    fun toMergeStatus(value: String): com.azanahmed.cadreprep.core.model.MergeStatus =
+        runCatching { com.azanahmed.cadreprep.core.model.MergeStatus.valueOf(value) }
+            .getOrDefault(com.azanahmed.cadreprep.core.model.MergeStatus.NONE)
+
+    @TypeConverter
+    fun fromSyncEntityType(value: com.azanahmed.cadreprep.core.model.SyncEntityType): String = value.name
+
+    @TypeConverter
+    fun toSyncEntityType(value: String): com.azanahmed.cadreprep.core.model.SyncEntityType =
+        runCatching { com.azanahmed.cadreprep.core.model.SyncEntityType.valueOf(value) }
+            .getOrDefault(com.azanahmed.cadreprep.core.model.SyncEntityType.BOOKMARK)
+
+    @TypeConverter
+    fun fromSyncOperationType(value: com.azanahmed.cadreprep.core.model.SyncOperationType): String = value.name
+
+    @TypeConverter
+    fun toSyncOperationType(value: String): com.azanahmed.cadreprep.core.model.SyncOperationType =
+        runCatching { com.azanahmed.cadreprep.core.model.SyncOperationType.valueOf(value) }
+            .getOrDefault(com.azanahmed.cadreprep.core.model.SyncOperationType.UPSERT)
+
+    @TypeConverter
+    fun fromSyncOpStatus(value: com.azanahmed.cadreprep.core.model.SyncOpStatus): String = value.name
+
+    @TypeConverter
+    fun toSyncOpStatus(value: String): com.azanahmed.cadreprep.core.model.SyncOpStatus =
+        runCatching { com.azanahmed.cadreprep.core.model.SyncOpStatus.valueOf(value) }
+            .getOrDefault(com.azanahmed.cadreprep.core.model.SyncOpStatus.PENDING)
+
+    @TypeConverter
+    fun fromContentPackType(value: com.azanahmed.cadreprep.core.model.ContentPackType): String = value.name
+
+    @TypeConverter
+    fun toContentPackType(value: String): com.azanahmed.cadreprep.core.model.ContentPackType =
+        runCatching { com.azanahmed.cadreprep.core.model.ContentPackType.valueOf(value) }
+            .getOrDefault(com.azanahmed.cadreprep.core.model.ContentPackType.QUESTIONS)
+
+    @TypeConverter
+    fun fromContentPackInstallState(value: com.azanahmed.cadreprep.core.model.ContentPackInstallState): String = value.name
+
+    @TypeConverter
+    fun toContentPackInstallState(value: String): com.azanahmed.cadreprep.core.model.ContentPackInstallState =
+        runCatching { com.azanahmed.cadreprep.core.model.ContentPackInstallState.valueOf(value) }
+            .getOrDefault(com.azanahmed.cadreprep.core.model.ContentPackInstallState.AVAILABLE)
 }

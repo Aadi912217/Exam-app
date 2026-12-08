@@ -93,3 +93,9 @@ data object DailyChallengeRoute : CadrePrepRoute
 
 @Serializable
 data object SettingsRoute : CadrePrepRoute
+
+@Serializable
+data object AccountRoute : CadrePrepRoute
+
+@Serializable
+data object ContentPacksRoute : CadrePrepRoute

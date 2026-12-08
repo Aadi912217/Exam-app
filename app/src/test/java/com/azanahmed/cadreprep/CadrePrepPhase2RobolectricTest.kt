@@ -89,7 +89,9 @@ class CadrePrepPhase2RobolectricTest {
                 }
             }
         }
-        composeTestRule.waitForIdle()
+        composeTestRule.waitUntil(timeoutMillis = 5_000) {
+            composeTestRule.onAllNodesWithTag("nav_item_practice").fetchSemanticsNodes().isNotEmpty()
+        }
 
         // Navigate to Practice Hub
         composeTestRule.onNodeWithTag("nav_item_practice").performClick()
@@ -239,7 +241,9 @@ class CadrePrepPhase2RobolectricTest {
         composeTestRule.setContent {
             CadrePrepRoot(appContainer = container)
         }
-        composeTestRule.waitForIdle()
+        composeTestRule.waitUntil(timeoutMillis = 5_000) {
+            composeTestRule.onAllNodesWithTag("nav_item_practice").fetchSemanticsNodes().isNotEmpty()
+        }
 
         // Go to Practice -> Exam-Specific Setup -> verify mandatory notice -> switch to Check at End
         composeTestRule.onNodeWithTag("nav_item_practice").performClick()
@@ -334,7 +338,9 @@ class CadrePrepPhase2RobolectricTest {
         composeTestRule.setContent {
             CadrePrepRoot(appContainer = releaseContainer)
         }
-        composeTestRule.waitForIdle()
+        composeTestRule.waitUntil(timeoutMillis = 5_000) {
+            composeTestRule.onAllNodesWithTag("nav_item_practice").fetchSemanticsNodes().isNotEmpty()
+        }
 
         composeTestRule.onNodeWithTag("nav_item_practice").performClick()
         composeTestRule.waitUntil(timeoutMillis = 5_000) {

@@ -19,9 +19,11 @@ import com.azanahmed.cadreprep.core.model.AttemptFilter
 import com.azanahmed.cadreprep.core.model.DailyChallengeStatus
 import com.azanahmed.cadreprep.core.model.DifficultyFilter
 import com.azanahmed.cadreprep.core.model.FeedbackMode
+import com.azanahmed.cadreprep.core.model.OwnerScope
 import com.azanahmed.cadreprep.core.model.Phase4Constants
 import com.azanahmed.cadreprep.core.model.PracticeMode
 import com.azanahmed.cadreprep.core.model.PracticeSessionStatus
+import com.azanahmed.cadreprep.core.sync.ActiveOwnerProvider
 import com.azanahmed.cadreprep.feature.dailychallenge.domain.CalculateStreakUseCase
 import com.azanahmed.cadreprep.feature.dailychallenge.domain.DailyChallengeGenerationResult
 import com.azanahmed.cadreprep.feature.dailychallenge.domain.DailyChallengeQuestionCandidate
@@ -31,9 +33,12 @@ import com.azanahmed.cadreprep.feature.dailychallenge.domain.DailyChallengeSumma
 import com.azanahmed.cadreprep.feature.dailychallenge.domain.GenerateDailyChallengeUseCase
 import com.azanahmed.cadreprep.feature.dailychallenge.domain.StreakSummary
 import java.util.UUID
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.emitAll
+import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.withContext
@@ -50,6 +55,7 @@ interface DailyChallengeRepository {
     suspend fun startOrResumeTodayChallenge(): Result<DailyChallengeStartOutcome>
 }
 
+@OptIn(ExperimentalCoroutinesApi::class)
 class RoomDailyChallengeRepository(
     private val database: CadrePrepDatabase,
     private val dailyChallengeDao: DailyChallengeDao,
@@ -61,28 +67,40 @@ class RoomDailyChallengeRepository(
     private val clock: AppClock,
     private val generateDailyChallengeUseCase: GenerateDailyChallengeUseCase = GenerateDailyChallengeUseCase(),
     private val calculateStreakUseCase: CalculateStreakUseCase = CalculateStreakUseCase(),
+    private val activeOwnerProvider: ActiveOwnerProvider? = null,
 ) : DailyChallengeRepository {
 
     private val onlyVerifiedPublished: Boolean
         get() = !questionRepository.isDebugContentAllowed
 
+    private fun ownerIdFlow(): Flow<String> =
+        activeOwnerProvider?.activeOwnerId ?: flowOf(OwnerScope.GUEST_OWNER_ID)
+
+    private suspend fun currentOwnerId(): String =
+        activeOwnerProvider?.ensureInitialized() ?: OwnerScope.GUEST_OWNER_ID
+
     override fun observeTodayChallenge(): Flow<DailyChallengeSummary> = flow {
         val nowEpochMs = clock.nowEpochMs()
         val todayKey = KarachiTime.dateKeyForEpochMs(nowEpochMs)
-        val initial = ensureTodayChallenge()
-        emit(initial)
-
         emitAll(
-            dailyChallengeDao.observeChallengeWithQuestions(todayKey)
-                .map { withQuestions ->
-                    if (withQuestions == null ||
-                        (onlyVerifiedPublished && withQuestions.challenge.isDevelopmentContent)
-                    ) {
-                        buildUnavailableSummary(todayKey)
-                    } else {
-                        withQuestions.toSummary()
-                    }
-                },
+            ownerIdFlow().flatMapLatest { ownerId ->
+                flow {
+                    val initial = ensureTodayChallengeForOwner(ownerId)
+                    emit(initial)
+                    emitAll(
+                        dailyChallengeDao.observeChallengeWithQuestions(todayKey, ownerId)
+                            .map { withQuestions ->
+                                if (withQuestions == null ||
+                                    (onlyVerifiedPublished && withQuestions.challenge.isDevelopmentContent)
+                                ) {
+                                    buildUnavailableSummary(todayKey)
+                                } else {
+                                    withQuestions.toSummary()
+                                }
+                            },
+                    )
+                }
+            },
         )
     }.flowOn(dispatchers.io)
 
@@ -90,62 +108,71 @@ class RoomDailyChallengeRepository(
         seedImporter.ensureSeeded()
         val nowEpochMs = clock.nowEpochMs()
         emitAll(
-            dailyChallengeDao.observeCompletedDateKeys(onlyVerifiedPublished)
-                .map { completedDateKeys ->
-                    calculateStreakUseCase(
-                        completedDateKeys = completedDateKeys,
-                        nowEpochMs = nowEpochMs,
-                    )
-                },
+            ownerIdFlow().flatMapLatest { ownerId ->
+                dailyChallengeDao.observeCompletedDateKeys(onlyVerifiedPublished, ownerId)
+                    .map { completedDateKeys ->
+                        calculateStreakUseCase(
+                            completedDateKeys = completedDateKeys,
+                            nowEpochMs = nowEpochMs,
+                        )
+                    }
+            },
         )
     }.flowOn(dispatchers.io)
 
     override fun observeChallengeHistory(limit: Int): Flow<List<DailyChallengeSummary>> = flow {
         seedImporter.ensureSeeded()
         emitAll(
-            dailyChallengeDao.observeAllChallenges()
-                .map { list ->
-                    list
-                        .filter { !onlyVerifiedPublished || !it.isDevelopmentContent }
-                        .take(limit)
-                        .map { entity ->
-                            DailyChallengeSummary(
-                                dateKey = entity.dateKey,
-                                challengeId = entity.challengeId,
-                                isAvailable = true,
-                                eligibleQuestionCount = entity.questionCount,
-                                questionCount = entity.questionCount,
-                                status = entity.status,
-                                practiceSessionId = entity.practiceSessionId,
-                                correctCount = entity.correctCount,
-                                wrongCount = entity.wrongCount,
-                                unansweredCount = entity.unansweredCount,
-                                durationMs = entity.durationMs,
-                                isDevelopmentContent = entity.isDevelopmentContent,
-                                completedAtEpochMs = entity.completedAtEpochMs,
-                            )
-                        }
-                },
+            ownerIdFlow().flatMapLatest { ownerId ->
+                dailyChallengeDao.observeAllChallenges(ownerId)
+                    .map { list ->
+                        list
+                            .filter { !onlyVerifiedPublished || !it.isDevelopmentContent }
+                            .take(limit)
+                            .map { entity ->
+                                DailyChallengeSummary(
+                                    dateKey = entity.dateKey,
+                                    challengeId = entity.challengeId,
+                                    isAvailable = true,
+                                    eligibleQuestionCount = entity.questionCount,
+                                    questionCount = entity.questionCount,
+                                    status = entity.status,
+                                    practiceSessionId = entity.practiceSessionId,
+                                    correctCount = entity.correctCount,
+                                    wrongCount = entity.wrongCount,
+                                    unansweredCount = entity.unansweredCount,
+                                    durationMs = entity.durationMs,
+                                    isDevelopmentContent = entity.isDevelopmentContent,
+                                    completedAtEpochMs = entity.completedAtEpochMs,
+                                )
+                            }
+                    }
+            },
         )
     }.flowOn(dispatchers.io)
 
     override suspend fun ensureTodayChallenge(): DailyChallengeSummary = withContext(dispatchers.io) {
+        ensureTodayChallengeForOwner(currentOwnerId())
+    }
+
+    private suspend fun ensureTodayChallengeForOwner(ownerId: String): DailyChallengeSummary {
         seedImporter.ensureSeeded()
         val nowEpochMs = clock.nowEpochMs()
         val todayKey = KarachiTime.dateKeyForEpochMs(nowEpochMs)
 
-        val existing = dailyChallengeDao.getChallengeWithQuestions(todayKey)
+        val existing = dailyChallengeDao.getChallengeWithQuestions(todayKey, ownerId)
         if (existing != null && (!onlyVerifiedPublished || !existing.challenge.isDevelopmentContent)) {
-            return@withContext existing.toSummary()
+            return existing.toSummary()
         }
 
         val candidates = loadCandidates()
         val recentIds = dailyChallengeDao.getRecentChallengedQuestionIds(
             sinceDateKey = KarachiTime.shiftDateKey(todayKey, -Phase4Constants.DAILY_CHALLENGE_RECENT_LOOKBACK_DAYS),
             excludeDateKey = todayKey,
+            ownerId = ownerId,
         ).toSet()
 
-        when (
+        return when (
             val generation = generateDailyChallengeUseCase(
                 dateKey = todayKey,
                 nowEpochMs = nowEpochMs,
@@ -166,6 +193,7 @@ class RoomDailyChallengeRepository(
             }
             is DailyChallengeGenerationResult.Ready -> {
                 val challengeEntity = DailyChallengeEntity(
+                    ownerId = ownerId,
                     dateKey = todayKey,
                     challengeId = "dc_$todayKey",
                     isDevelopmentContent = generation.isDevelopmentContent,
@@ -179,16 +207,18 @@ class RoomDailyChallengeRepository(
                     createdAtEpochMs = nowEpochMs,
                     startedAtEpochMs = null,
                     completedAtEpochMs = null,
+                    updatedAtEpochMs = nowEpochMs,
                 )
                 val questionEntities = generation.selectedQuestions.mapIndexed { index, q ->
                     DailyChallengeQuestionEntity(
+                        ownerId = ownerId,
                         dateKey = todayKey,
                         orderIndex = index,
                         questionId = q.questionId,
                     )
                 }
                 dailyChallengeDao.insertChallengeWithQuestions(challengeEntity, questionEntities)
-                dailyChallengeDao.getChallengeWithQuestions(todayKey)?.toSummary()
+                dailyChallengeDao.getChallengeWithQuestions(todayKey, ownerId)?.toSummary()
                     ?: buildUnavailableSummary(todayKey)
             }
         }
@@ -197,7 +227,8 @@ class RoomDailyChallengeRepository(
     override suspend fun startOrResumeTodayChallenge(): Result<DailyChallengeStartOutcome> =
         withContext(dispatchers.io) {
             runCatching {
-                val summary = ensureTodayChallenge()
+                val ownerId = currentOwnerId()
+                val summary = ensureTodayChallengeForOwner(ownerId)
                 if (!summary.isAvailable) {
                     throw IllegalStateException(
                         summary.unavailableReason ?: "Daily Challenge is currently unavailable.",
@@ -205,7 +236,7 @@ class RoomDailyChallengeRepository(
                 }
 
                 database.withTransaction {
-                    val fresh = dailyChallengeDao.getChallengeWithQuestions(summary.dateKey)
+                    val fresh = dailyChallengeDao.getChallengeWithQuestions(summary.dateKey, ownerId)
                         ?: error("Daily challenge ${summary.dateKey} not found.")
                     val challenge = fresh.challenge
 
@@ -216,7 +247,7 @@ class RoomDailyChallengeRepository(
                     val existingSessionId = challenge.practiceSessionId
                     if (existingSessionId != null) {
                         val existingSession = practiceDao.getSessionEntity(existingSessionId)
-                        if (existingSession != null) {
+                        if (existingSession != null && existingSession.ownerId == ownerId) {
                             return@withTransaction if (existingSession.status == PracticeSessionStatus.COMPLETED) {
                                 DailyChallengeStartOutcome.AlreadyCompleted(existingSession.sessionId)
                             } else {
@@ -248,6 +279,8 @@ class RoomDailyChallengeRepository(
                         accumulatedTimeMs = 0L,
                         lastActiveAtEpochMs = nowEpochMs,
                         challengeDateKey = challenge.dateKey,
+                        ownerId = ownerId,
+                        updatedAtEpochMs = nowEpochMs,
                     )
                     val sessionQuestions = orderedIds.mapIndexed { index, qId ->
                         PracticeSessionQuestionEntity(
@@ -267,6 +300,7 @@ class RoomDailyChallengeRepository(
                         practiceSessionId = sessionId,
                         status = DailyChallengeStatus.IN_PROGRESS,
                         startedAtEpochMs = nowEpochMs,
+                        ownerId = ownerId,
                     )
                     DailyChallengeStartOutcome.OpenSession(sessionId)
                 }

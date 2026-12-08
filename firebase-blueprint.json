@@ -1,0 +1,376 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Authenticated Google user profile root document stored under /users/{userId}.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Firebase Auth UID matching path parameter {userId}." },
+        "displayName": { "type": "string", "description": "Optional Google display name (<= 120 chars)." },
+        "email": { "type": "string", "description": "Optional Google account email (<= 254 chars)." },
+        "photoUrl": { "type": "string", "description": "Optional HTTPS avatar URL (<= 512 chars)." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp set via FieldValue.serverTimestamp()." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp set via FieldValue.serverTimestamp()." }
+      },
+      "required": ["userId", "createdAt", "updatedAt"]
+    },
+    "UserPreferences": {
+      "title": "UserPreferences",
+      "description": "Account-scoped preparation preferences synced with Last-Write-Wins via updatedAtEpochMs.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "onboardingCompleted": { "type": "boolean" },
+        "selectedExamIds": { "type": "array", "description": "Bounded list of selected exam authority IDs (<= 50)." },
+        "dailyQuestionTarget": { "type": "integer" },
+        "wifiOnlyDownloads": { "type": "boolean" },
+        "cloudSyncEnabled": { "type": "boolean" },
+        "updatedAtEpochMs": { "type": "integer" },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp set via FieldValue.serverTimestamp()." }
+      },
+      "required": [
+        "userId",
+        "onboardingCompleted",
+        "selectedExamIds",
+        "dailyQuestionTarget",
+        "wifiOnlyDownloads",
+        "cloudSyncEnabled",
+        "updatedAtEpochMs",
+        "updatedAt"
+      ]
+    },
+    "Bookmark": {
+      "title": "Bookmark",
+      "description": "Owner-scoped soft-deletable bookmark for verified published questions.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "questionId": { "type": "string" },
+        "createdAtEpochMs": { "type": "integer" },
+        "isDeleted": { "type": "boolean" },
+        "updatedAtEpochMs": { "type": "integer" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "questionId", "createdAtEpochMs", "isDeleted", "updatedAtEpochMs", "updatedAt"]
+    },
+    "AttemptEvent": {
+      "title": "AttemptEvent",
+      "description": "Immutable per-question attempt event for verified published questions only.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "eventId": { "type": "string" },
+        "sourceType": { "type": "string", "enum": ["PRACTICE", "MOCK_EXAM", "DAILY_CHALLENGE"] },
+        "sourceId": { "type": "string" },
+        "questionId": { "type": "string" },
+        "subjectId": { "type": "string" },
+        "topicId": { "type": "string" },
+        "difficulty": { "type": "string", "enum": ["EASY", "MEDIUM", "HARD"] },
+        "selectedOptionId": { "type": "string" },
+        "isCorrect": { "type": "boolean" },
+        "answeringDurationMs": { "type": "integer" },
+        "answeredAtEpochMs": { "type": "integer" },
+        "karachiDateKey": { "type": "string" },
+        "isMistakeRevision": { "type": "boolean" },
+        "contentVersion": { "type": "integer" },
+        "verificationStatusSnapshot": { "type": "string", "enum": ["VERIFIED"] },
+        "publicationStatusSnapshot": { "type": "string", "enum": ["PUBLISHED"] },
+        "isDevelopmentContent": { "type": "boolean" },
+        "updatedAtEpochMs": { "type": "integer" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "userId",
+        "eventId",
+        "sourceType",
+        "sourceId",
+        "questionId",
+        "subjectId",
+        "topicId",
+        "difficulty",
+        "selectedOptionId",
+        "isCorrect",
+        "answeringDurationMs",
+        "answeredAtEpochMs",
+        "karachiDateKey",
+        "isMistakeRevision",
+        "contentVersion",
+        "verificationStatusSnapshot",
+        "publicationStatusSnapshot",
+        "isDevelopmentContent",
+        "updatedAtEpochMs",
+        "updatedAt"
+      ]
+    },
+    "PracticeSession": {
+      "title": "PracticeSession",
+      "description": "Practice session summary synced for production-only sessions.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "sessionId": { "type": "string" },
+        "practiceMode": { "type": "string" },
+        "feedbackMode": { "type": "string" },
+        "title": { "type": "string" },
+        "filterTopicId": { "type": "string" },
+        "filterExamId": { "type": "string" },
+        "difficultyFilter": { "type": "string" },
+        "attemptFilter": { "type": "string" },
+        "status": { "type": "string" },
+        "totalQuestions": { "type": "integer" },
+        "correctCount": { "type": "integer" },
+        "wrongCount": { "type": "integer" },
+        "unansweredCount": { "type": "integer" },
+        "startedAtEpochMs": { "type": "integer" },
+        "completedAtEpochMs": { "type": "integer" },
+        "accumulatedTimeMs": { "type": "integer" },
+        "lastActiveAtEpochMs": { "type": "integer" },
+        "challengeDateKey": { "type": "string" },
+        "isDevelopmentContent": { "type": "boolean" },
+        "updatedAtEpochMs": { "type": "integer" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "userId",
+        "sessionId",
+        "practiceMode",
+        "feedbackMode",
+        "title",
+        "difficultyFilter",
+        "attemptFilter",
+        "status",
+        "totalQuestions",
+        "correctCount",
+        "wrongCount",
+        "unansweredCount",
+        "startedAtEpochMs",
+        "accumulatedTimeMs",
+        "lastActiveAtEpochMs",
+        "isDevelopmentContent",
+        "updatedAtEpochMs",
+        "updatedAt"
+      ]
+    },
+    "MockAttempt": {
+      "title": "MockAttempt",
+      "description": "Immutable finalized mock examination attempt summary.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "attemptId": { "type": "string" },
+        "blueprintId": { "type": "string" },
+        "blueprintType": { "type": "string" },
+        "verificationStatus": { "type": "string" },
+        "examId": { "type": "string" },
+        "authorityId": { "type": "string" },
+        "titleSnapshot": { "type": "string" },
+        "durationSecondsSnapshot": { "type": "integer" },
+        "totalQuestionsSnapshot": { "type": "integer" },
+        "positiveMarksSnapshot": { "type": "string" },
+        "negativeMarksSnapshot": { "type": "string" },
+        "unattemptedMarksSnapshot": { "type": "string" },
+        "passingPercentageSnapshot": { "type": "string" },
+        "status": { "type": "string", "enum": ["SUBMITTED", "AUTO_SUBMITTED"] },
+        "submittedAtEpochMs": { "type": "integer" },
+        "timeUsedSeconds": { "type": "integer" },
+        "clockAnomalyDetected": { "type": "boolean" },
+        "isDevelopmentSimulation": { "type": "boolean" },
+        "rawScore": { "type": "string" },
+        "maxScore": { "type": "string" },
+        "percentageScore": { "type": "string" },
+        "correctCount": { "type": "integer" },
+        "incorrectCount": { "type": "integer" },
+        "unansweredCount": { "type": "integer" },
+        "createdAtEpochMs": { "type": "integer" },
+        "updatedAtEpochMs": { "type": "integer" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "userId",
+        "attemptId",
+        "blueprintType",
+        "verificationStatus",
+        "titleSnapshot",
+        "durationSecondsSnapshot",
+        "totalQuestionsSnapshot",
+        "positiveMarksSnapshot",
+        "negativeMarksSnapshot",
+        "unattemptedMarksSnapshot",
+        "status",
+        "timeUsedSeconds",
+        "clockAnomalyDetected",
+        "isDevelopmentSimulation",
+        "correctCount",
+        "incorrectCount",
+        "unansweredCount",
+        "createdAtEpochMs",
+        "updatedAtEpochMs",
+        "updatedAt"
+      ]
+    },
+    "DailyChallenge": {
+      "title": "DailyChallenge",
+      "description": "Asia/Karachi Daily Challenge summary and questionIds for non-development challenges.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "dateKey": { "type": "string" },
+        "challengeId": { "type": "string" },
+        "questionCount": { "type": "integer" },
+        "status": { "type": "string" },
+        "correctCount": { "type": "integer" },
+        "wrongCount": { "type": "integer" },
+        "unansweredCount": { "type": "integer" },
+        "durationMs": { "type": "integer" },
+        "createdAtEpochMs": { "type": "integer" },
+        "startedAtEpochMs": { "type": "integer" },
+        "completedAtEpochMs": { "type": "integer" },
+        "questionIds": { "type": "array" },
+        "isDevelopmentContent": { "type": "boolean" },
+        "updatedAtEpochMs": { "type": "integer" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "userId",
+        "dateKey",
+        "challengeId",
+        "questionCount",
+        "status",
+        "correctCount",
+        "wrongCount",
+        "unansweredCount",
+        "durationMs",
+        "createdAtEpochMs",
+        "questionIds",
+        "isDevelopmentContent",
+        "updatedAtEpochMs",
+        "updatedAt"
+      ]
+    },
+    "QuestionReport": {
+      "title": "QuestionReport",
+      "description": "Synced user question report tied to verified published content.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "reportId": { "type": "string" },
+        "questionId": { "type": "string" },
+        "contentVersion": { "type": "integer" },
+        "reportType": {
+          "type": "string",
+          "enum": ["WRONG_ANSWER", "TYPO_GRAMMAR", "OUTDATED_FACT", "AMBIGUOUS_QUESTION", "SYLLABUS_MISMATCH", "OTHER"]
+        },
+        "details": { "type": "string" },
+        "createdAtEpochMs": { "type": "integer" },
+        "updatedAtEpochMs": { "type": "integer" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "userId",
+        "reportId",
+        "questionId",
+        "contentVersion",
+        "reportType",
+        "details",
+        "createdAtEpochMs",
+        "updatedAtEpochMs",
+        "updatedAt"
+      ]
+    },
+    "InstalledPackState": {
+      "title": "InstalledPackState",
+      "description": "User's installed offline pack version and state.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "packId": { "type": "string" },
+        "installedVersion": { "type": "integer" },
+        "installState": { "type": "string" },
+        "updatedAtEpochMs": { "type": "integer" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "packId", "installedVersion", "installState", "updatedAtEpochMs", "updatedAt"]
+    },
+    "PublicContentPack": {
+      "title": "PublicContentPack",
+      "description": "Read-only public catalog descriptor for free verified offline packs.",
+      "type": "object",
+      "properties": {
+        "packId": { "type": "string" },
+        "title": { "type": "string" },
+        "description": { "type": "string" },
+        "packType": { "type": "string" },
+        "isFree": { "type": "boolean" },
+        "latestVersion": { "type": "integer" },
+        "downloadUrl": { "type": "string" },
+        "sha256": { "type": "string" },
+        "sizeBytes": { "type": "integer" },
+        "questionCount": { "type": "integer" },
+        "blueprintCount": { "type": "integer" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["packId", "title", "packType", "isFree", "latestVersion", "downloadUrl", "sha256", "sizeBytes"]
+    },
+    "PublicContentVersion": {
+      "title": "PublicContentVersion",
+      "description": "Read-only public pack version metadata.",
+      "type": "object",
+      "properties": {
+        "packId": { "type": "string" },
+        "version": { "type": "integer" },
+        "downloadUrl": { "type": "string" },
+        "sha256": { "type": "string" },
+        "sizeBytes": { "type": "integer" },
+        "changelog": { "type": "string" },
+        "publishedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["packId", "version", "downloadUrl", "sha256", "sizeBytes", "publishedAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Private authenticated candidate profile document."
+    },
+    "/users/{userId}/preferences/{prefId}": {
+      "schema": { "$ref": "#/entities/UserPreferences" },
+      "description": "Private candidate preparation preferences (prefId = 'preferences')."
+    },
+    "/users/{userId}/bookmarks/{questionId}": {
+      "schema": { "$ref": "#/entities/Bookmark" },
+      "description": "Private candidate bookmarks with soft-delete tombstones."
+    },
+    "/users/{userId}/attemptEvents/{eventId}": {
+      "schema": { "$ref": "#/entities/AttemptEvent" },
+      "description": "Private candidate verified attempt events."
+    },
+    "/users/{userId}/practiceSessions/{sessionId}": {
+      "schema": { "$ref": "#/entities/PracticeSession" },
+      "description": "Private candidate verified practice session summaries."
+    },
+    "/users/{userId}/mockAttempts/{attemptId}": {
+      "schema": { "$ref": "#/entities/MockAttempt" },
+      "description": "Private candidate immutable submitted mock exam summaries."
+    },
+    "/users/{userId}/dailyChallenges/{dateKey}": {
+      "schema": { "$ref": "#/entities/DailyChallenge" },
+      "description": "Private candidate Asia/Karachi daily challenge progress."
+    },
+    "/users/{userId}/questionReports/{reportId}": {
+      "schema": { "$ref": "#/entities/QuestionReport" },
+      "description": "Private candidate immutable question issue reports."
+    },
+    "/users/{userId}/installedPackStates/{packId}": {
+      "schema": { "$ref": "#/entities/InstalledPackState" },
+      "description": "Private candidate installed pack states."
+    },
+    "/contentPacks/{packId}": {
+      "schema": { "$ref": "#/entities/PublicContentPack" },
+      "description": "Public read-only catalog of free verified offline content packs."
+    },
+    "/contentVersions/{versionId}": {
+      "schema": { "$ref": "#/entities/PublicContentVersion" },
+      "description": "Public read-only release records for verified content pack versions."
+    }
+  }
+}

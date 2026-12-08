@@ -10,6 +10,7 @@ import androidx.room.Relation
 import com.azanahmed.cadreprep.core.model.AttemptSourceType
 import com.azanahmed.cadreprep.core.model.DailyChallengeStatus
 import com.azanahmed.cadreprep.core.model.Difficulty
+import com.azanahmed.cadreprep.core.model.OwnerScope
 import com.azanahmed.cadreprep.core.model.PublicationStatus
 import com.azanahmed.cadreprep.core.model.VerificationStatus
 
@@ -38,7 +39,7 @@ import com.azanahmed.cadreprep.core.model.VerificationStatus
     indices = [
         Index(
             name = "idx_qae_unique_source_question",
-            value = ["source_type", "source_id", "question_id"],
+            value = ["owner_id", "source_type", "source_id", "question_id"],
             unique = true,
         ),
         Index(name = "idx_qae_question_time", value = ["question_id", "answered_at_epoch_ms"]),
@@ -47,6 +48,8 @@ import com.azanahmed.cadreprep.core.model.VerificationStatus
         Index(name = "idx_qae_date_key", value = ["karachi_date_key"]),
         Index(name = "idx_qae_source_time", value = ["source_type", "answered_at_epoch_ms"]),
         Index(name = "idx_qae_dev_time", value = ["is_development_content", "answered_at_epoch_ms"]),
+        Index(name = "idx_qae_owner_date_key", value = ["owner_id", "karachi_date_key"]),
+        Index(name = "idx_qae_owner_time", value = ["owner_id", "answered_at_epoch_ms"]),
     ],
 )
 data class QuestionAttemptEventEntity(
@@ -83,10 +86,17 @@ data class QuestionAttemptEventEntity(
     val verificationStatusSnapshot: VerificationStatus,
     @ColumnInfo(name = "publication_status_snapshot")
     val publicationStatusSnapshot: PublicationStatus,
+    @ColumnInfo(name = "owner_id", defaultValue = "'guest_local'")
+    val ownerId: String = OwnerScope.GUEST_OWNER_ID,
+    @ColumnInfo(name = "content_version", defaultValue = "1")
+    val contentVersion: Int = 1,
+    @ColumnInfo(name = "updated_at_epoch_ms", defaultValue = "0")
+    val updatedAtEpochMs: Long = answeredAtEpochMs,
 )
 
 @Entity(
     tableName = "user_progress",
+    primaryKeys = ["owner_id", "question_id"],
     foreignKeys = [
         ForeignKey(
             entity = QuestionEntity::class,
@@ -108,14 +118,18 @@ data class QuestionAttemptEventEntity(
         ),
     ],
     indices = [
-        Index(name = "idx_up_revision_subject", value = ["needs_revision", "subject_id"]),
-        Index(name = "idx_up_topic", value = ["topic_id"]),
-        Index(name = "idx_up_last_attempted", value = ["last_attempted_at_epoch_ms"]),
-        Index(name = "idx_up_subject_revision", value = ["subject_id", "needs_revision"]),
+        Index(name = "idx_up_owner_revision_subject", value = ["owner_id", "needs_revision", "subject_id"]),
+        Index(name = "idx_up_owner_topic", value = ["owner_id", "topic_id"]),
+        Index(name = "idx_up_owner_last_attempted", value = ["owner_id", "last_attempted_at_epoch_ms"]),
+        Index(name = "idx_up_owner_subject_revision", value = ["owner_id", "subject_id", "needs_revision"]),
+        Index(name = "idx_up_question_id", value = ["question_id"]),
+        Index(name = "idx_up_subject_id", value = ["subject_id"]),
+        Index(name = "idx_up_topic_id", value = ["topic_id"]),
     ],
 )
 data class UserProgressEntity(
-    @PrimaryKey
+    @ColumnInfo(name = "owner_id", defaultValue = "'guest_local'")
+    val ownerId: String = OwnerScope.GUEST_OWNER_ID,
     @ColumnInfo(name = "question_id")
     val questionId: String,
     @ColumnInfo(name = "subject_id")
@@ -150,6 +164,7 @@ data class UserProgressEntity(
 
 @Entity(
     tableName = "daily_challenges",
+    primaryKeys = ["owner_id", "date_key"],
     foreignKeys = [
         ForeignKey(
             entity = PracticeSessionEntity::class,
@@ -159,12 +174,13 @@ data class UserProgressEntity(
         ),
     ],
     indices = [
-        Index(name = "idx_dc_status_date", value = ["status", "date_key"]),
+        Index(name = "idx_dc_owner_status_date", value = ["owner_id", "status", "date_key"]),
         Index(name = "idx_dc_session_id", value = ["practice_session_id"]),
     ],
 )
 data class DailyChallengeEntity(
-    @PrimaryKey
+    @ColumnInfo(name = "owner_id", defaultValue = "'guest_local'")
+    val ownerId: String = OwnerScope.GUEST_OWNER_ID,
     @ColumnInfo(name = "date_key")
     val dateKey: String,
     @ColumnInfo(name = "challenge_id")
@@ -191,16 +207,18 @@ data class DailyChallengeEntity(
     val startedAtEpochMs: Long?,
     @ColumnInfo(name = "completed_at_epoch_ms")
     val completedAtEpochMs: Long?,
+    @ColumnInfo(name = "updated_at_epoch_ms", defaultValue = "0")
+    val updatedAtEpochMs: Long = completedAtEpochMs ?: startedAtEpochMs ?: createdAtEpochMs,
 )
 
 @Entity(
     tableName = "daily_challenge_questions",
-    primaryKeys = ["date_key", "order_index"],
+    primaryKeys = ["owner_id", "date_key", "order_index"],
     foreignKeys = [
         ForeignKey(
             entity = DailyChallengeEntity::class,
-            parentColumns = ["date_key"],
-            childColumns = ["date_key"],
+            parentColumns = ["owner_id", "date_key"],
+            childColumns = ["owner_id", "date_key"],
             onDelete = ForeignKey.CASCADE,
         ),
         ForeignKey(
@@ -211,11 +229,13 @@ data class DailyChallengeEntity(
         ),
     ],
     indices = [
-        Index(name = "idx_dcq_unique_question", value = ["date_key", "question_id"], unique = true),
+        Index(name = "idx_dcq_unique_question", value = ["owner_id", "date_key", "question_id"], unique = true),
         Index(name = "idx_dcq_question_id", value = ["question_id"]),
     ],
 )
 data class DailyChallengeQuestionEntity(
+    @ColumnInfo(name = "owner_id", defaultValue = "'guest_local'")
+    val ownerId: String = OwnerScope.GUEST_OWNER_ID,
     @ColumnInfo(name = "date_key")
     val dateKey: String,
     @ColumnInfo(name = "order_index")
@@ -225,11 +245,6 @@ data class DailyChallengeQuestionEntity(
 )
 
 data class DailyChallengeWithQuestions(
-    @Embedded
     val challenge: DailyChallengeEntity,
-    @Relation(
-        parentColumn = "date_key",
-        entityColumn = "date_key",
-    )
     val questions: List<DailyChallengeQuestionEntity>,
 )

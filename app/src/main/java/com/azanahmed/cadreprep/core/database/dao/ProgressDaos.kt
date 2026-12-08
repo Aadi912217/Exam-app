@@ -15,7 +15,9 @@ import com.azanahmed.cadreprep.core.database.entity.UserProgressEntity
 import com.azanahmed.cadreprep.core.model.AttemptSourceType
 import com.azanahmed.cadreprep.core.model.DailyChallengeStatus
 import com.azanahmed.cadreprep.core.model.Difficulty
+import com.azanahmed.cadreprep.core.model.OwnerScope
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.combine
 
 data class ProgressSummaryTuple(
     @ColumnInfo(name = "total_events")
@@ -170,22 +172,43 @@ interface ProgressDao {
     @Query(
         """
         SELECT * FROM question_attempt_events
-        WHERE question_id = :questionId
+        WHERE owner_id = :ownerId AND question_id = :questionId
         ORDER BY answered_at_epoch_ms ASC, event_id ASC
         """,
     )
-    suspend fun getEventsForQuestion(questionId: String): List<QuestionAttemptEventEntity>
+    suspend fun getEventsForQuestion(
+        questionId: String,
+        ownerId: String = OwnerScope.GUEST_OWNER_ID,
+    ): List<QuestionAttemptEventEntity>
 
     @Query(
         """
         SELECT * FROM question_attempt_events
+        WHERE owner_id = :ownerId
         ORDER BY question_id ASC, answered_at_epoch_ms ASC, event_id ASC
         """,
     )
-    suspend fun getAllEventsOrdered(): List<QuestionAttemptEventEntity>
+    suspend fun getAllEventsOrdered(
+        ownerId: String = OwnerScope.GUEST_OWNER_ID,
+    ): List<QuestionAttemptEventEntity>
 
-    @Query("SELECT * FROM user_progress WHERE question_id = :questionId")
-    suspend fun getUserProgress(questionId: String): UserProgressEntity?
+    @Query(
+        """
+        SELECT * FROM question_attempt_events
+        WHERE owner_id = :ownerId
+        ORDER BY answered_at_epoch_ms ASC, event_id ASC
+        """,
+    )
+    suspend fun getAttemptEventsForOwner(ownerId: String): List<QuestionAttemptEventEntity>
+
+    @Query("SELECT * FROM user_progress WHERE owner_id = :ownerId AND question_id = :questionId")
+    suspend fun getUserProgress(
+        questionId: String,
+        ownerId: String = OwnerScope.GUEST_OWNER_ID,
+    ): UserProgressEntity?
+
+    @Query("SELECT * FROM user_progress WHERE owner_id = :ownerId")
+    suspend fun getUserProgressForOwner(ownerId: String): List<UserProgressEntity>
 
     @Upsert
     suspend fun upsertUserProgress(progress: UserProgressEntity)
@@ -193,22 +216,27 @@ interface ProgressDao {
     @Upsert
     suspend fun upsertAllUserProgress(items: List<UserProgressEntity>)
 
-    @Query("DELETE FROM user_progress WHERE question_id = :questionId")
-    suspend fun deleteUserProgress(questionId: String)
+    @Query("DELETE FROM user_progress WHERE owner_id = :ownerId AND question_id = :questionId")
+    suspend fun deleteUserProgress(
+        questionId: String,
+        ownerId: String = OwnerScope.GUEST_OWNER_ID,
+    )
 
-    @Query("DELETE FROM user_progress")
-    suspend fun clearAllUserProgress()
+    @Query("DELETE FROM user_progress WHERE owner_id = :ownerId")
+    suspend fun clearAllUserProgress(ownerId: String = OwnerScope.GUEST_OWNER_ID)
 
     @Query(
         """
         SELECT COUNT(DISTINCT question_id) FROM question_attempt_events
-        WHERE karachi_date_key = :karachiDateKey
+        WHERE owner_id = :ownerId
+          AND karachi_date_key = :karachiDateKey
           AND (:onlyVerifiedPublished = 0 OR is_development_content = 0)
         """,
     )
     fun observeDistinctAnsweredForDateKey(
         karachiDateKey: String,
         onlyVerifiedPublished: Boolean,
+        ownerId: String = OwnerScope.GUEST_OWNER_ID,
     ): Flow<Int>
 }
 
@@ -224,20 +252,26 @@ interface RevisionDao {
             (
                 SELECT COUNT(*) FROM bookmarks b
                 INNER JOIN questions bq ON bq.question_id = b.question_id
-                WHERE (:onlyVerifiedPublished = 0 OR (bq.verification_status = 'VERIFIED' AND bq.publication_status = 'PUBLISHED'))
+                WHERE b.owner_id = :ownerId
+                  AND b.is_deleted = 0
+                  AND (:onlyVerifiedPublished = 0 OR (bq.verification_status = 'VERIFIED' AND bq.publication_status = 'PUBLISHED'))
                   AND bq.verification_status != 'RETIRED'
                   AND bq.publication_status != 'ARCHIVED'
             ) AS bookmark_count
         FROM user_progress up
         INNER JOIN questions q ON q.question_id = up.question_id
-        WHERE up.incorrect_count > 0
+        WHERE up.owner_id = :ownerId
+          AND up.incorrect_count > 0
           AND (:onlyVerifiedPublished = 0 OR up.is_development_content = 0)
           AND (:onlyVerifiedPublished = 0 OR (q.verification_status = 'VERIFIED' AND q.publication_status = 'PUBLISHED'))
           AND q.verification_status != 'RETIRED'
           AND q.publication_status != 'ARCHIVED'
         """,
     )
-    fun observeMistakeSummary(onlyVerifiedPublished: Boolean): Flow<MistakeSummaryTuple>
+    fun observeMistakeSummary(
+        onlyVerifiedPublished: Boolean,
+        ownerId: String = OwnerScope.GUEST_OWNER_ID,
+    ): Flow<MistakeSummaryTuple>
 
     @Query(
         """
@@ -257,12 +291,18 @@ interface RevisionDao {
             up.last_attempted_at_epoch_ms AS last_attempted_at_epoch_ms,
             up.last_incorrect_at_epoch_ms AS last_incorrect_at_epoch_ms,
             up.mastered_at_epoch_ms AS mastered_at_epoch_ms,
-            CASE WHEN EXISTS(SELECT 1 FROM bookmarks b WHERE b.question_id = up.question_id) THEN 1 ELSE 0 END AS is_bookmarked
+            CASE WHEN EXISTS(
+                SELECT 1 FROM bookmarks b
+                WHERE b.owner_id = :ownerId
+                  AND b.is_deleted = 0
+                  AND b.question_id = up.question_id
+            ) THEN 1 ELSE 0 END AS is_bookmarked
         FROM user_progress up
         INNER JOIN questions q ON q.question_id = up.question_id
         INNER JOIN subjects s ON s.subject_id = up.subject_id
         INNER JOIN topics t ON t.topic_id = up.topic_id
-        WHERE up.incorrect_count > 0
+        WHERE up.owner_id = :ownerId
+          AND up.incorrect_count > 0
           AND (:onlyVerifiedPublished = 0 OR up.is_development_content = 0)
           AND (:onlyVerifiedPublished = 0 OR (q.verification_status = 'VERIFIED' AND q.publication_status = 'PUBLISHED'))
           AND q.verification_status != 'RETIRED'
@@ -270,13 +310,17 @@ interface RevisionDao {
         ORDER BY COALESCE(up.last_incorrect_at_epoch_ms, up.last_attempted_at_epoch_ms) DESC
         """,
     )
-    fun observeAllMissedQuestions(onlyVerifiedPublished: Boolean): Flow<List<MistakeJoinedTuple>>
+    fun observeAllMissedQuestions(
+        onlyVerifiedPublished: Boolean,
+        ownerId: String = OwnerScope.GUEST_OWNER_ID,
+    ): Flow<List<MistakeJoinedTuple>>
 
     @Query(
         """
         SELECT up.question_id FROM user_progress up
         INNER JOIN questions q ON q.question_id = up.question_id
-        WHERE up.needs_revision = 1
+        WHERE up.owner_id = :ownerId
+          AND up.needs_revision = 1
           AND (:onlyVerifiedPublished = 0 OR up.is_development_content = 0)
           AND (:onlyVerifiedPublished = 0 OR (q.verification_status = 'VERIFIED' AND q.publication_status = 'PUBLISHED'))
           AND q.verification_status != 'RETIRED'
@@ -290,13 +334,16 @@ interface RevisionDao {
         onlyVerifiedPublished: Boolean,
         subjectId: String?,
         topicId: String?,
+        ownerId: String = OwnerScope.GUEST_OWNER_ID,
     ): List<String>
 
     @Query(
         """
         SELECT b.question_id FROM bookmarks b
         INNER JOIN questions q ON q.question_id = b.question_id
-        WHERE (:onlyVerifiedPublished = 0 OR (q.verification_status = 'VERIFIED' AND q.publication_status = 'PUBLISHED'))
+        WHERE b.owner_id = :ownerId
+          AND b.is_deleted = 0
+          AND (:onlyVerifiedPublished = 0 OR (q.verification_status = 'VERIFIED' AND q.publication_status = 'PUBLISHED'))
           AND q.verification_status != 'RETIRED'
           AND q.publication_status != 'ARCHIVED'
           AND (:subjectId IS NULL OR q.subject_id = :subjectId)
@@ -306,6 +353,7 @@ interface RevisionDao {
     suspend fun getBookmarkedQuestionIds(
         onlyVerifiedPublished: Boolean,
         subjectId: String?,
+        ownerId: String = OwnerScope.GUEST_OWNER_ID,
     ): List<String>
 }
 
@@ -321,13 +369,15 @@ interface AnalyticsDao {
             COALESCE(SUM(CASE WHEN is_correct = 0 THEN 1 ELSE 0 END), 0) AS wrong_count,
             COALESCE(AVG(CAST(answering_duration_ms AS REAL)), 0.0) AS avg_answering_duration_ms
         FROM question_attempt_events
-        WHERE answered_at_epoch_ms >= :windowStartEpochMs
+        WHERE owner_id = :ownerId
+          AND answered_at_epoch_ms >= :windowStartEpochMs
           AND (:onlyVerifiedPublished = 0 OR is_development_content = 0)
         """,
     )
     fun observeSummaryInWindow(
         windowStartEpochMs: Long,
         onlyVerifiedPublished: Boolean,
+        ownerId: String = OwnerScope.GUEST_OWNER_ID,
     ): Flow<ProgressSummaryTuple>
 
     @Query(
@@ -344,7 +394,8 @@ interface AnalyticsDao {
             MAX(e.answered_at_epoch_ms) AS last_attempted_at_epoch_ms
         FROM subjects s
         LEFT JOIN question_attempt_events e
-            ON e.subject_id = s.subject_id
+            ON e.owner_id = :ownerId
+           AND e.subject_id = s.subject_id
            AND e.answered_at_epoch_ms >= :windowStartEpochMs
            AND (:onlyVerifiedPublished = 0 OR e.is_development_content = 0)
         WHERE s.active = 1
@@ -355,6 +406,7 @@ interface AnalyticsDao {
     fun observeSubjectAggregationsInWindow(
         windowStartEpochMs: Long,
         onlyVerifiedPublished: Boolean,
+        ownerId: String = OwnerScope.GUEST_OWNER_ID,
     ): Flow<List<SubjectAggregationTuple>>
 
     @Query(
@@ -374,7 +426,8 @@ interface AnalyticsDao {
         FROM topics t
         INNER JOIN subjects s ON s.subject_id = t.subject_id
         LEFT JOIN question_attempt_events e
-            ON e.topic_id = t.topic_id
+            ON e.owner_id = :ownerId
+           AND e.topic_id = t.topic_id
            AND e.answered_at_epoch_ms >= :windowStartEpochMs
            AND (:onlyVerifiedPublished = 0 OR e.is_development_content = 0)
         WHERE t.active = 1
@@ -387,6 +440,7 @@ interface AnalyticsDao {
         windowStartEpochMs: Long,
         onlyVerifiedPublished: Boolean,
         subjectId: String?,
+        ownerId: String = OwnerScope.GUEST_OWNER_ID,
     ): Flow<List<TopicAggregationTuple>>
 
     @Query(
@@ -397,7 +451,8 @@ interface AnalyticsDao {
             COALESCE(SUM(CASE WHEN is_correct = 1 THEN 1 ELSE 0 END), 0) AS correct_count,
             COALESCE(SUM(CASE WHEN is_correct = 0 THEN 1 ELSE 0 END), 0) AS wrong_count
         FROM question_attempt_events
-        WHERE answered_at_epoch_ms >= :windowStartEpochMs
+        WHERE owner_id = :ownerId
+          AND answered_at_epoch_ms >= :windowStartEpochMs
           AND (:onlyVerifiedPublished = 0 OR is_development_content = 0)
         GROUP BY karachi_date_key
         ORDER BY karachi_date_key ASC
@@ -406,6 +461,7 @@ interface AnalyticsDao {
     fun observeDailyTrendsInWindow(
         windowStartEpochMs: Long,
         onlyVerifiedPublished: Boolean,
+        ownerId: String = OwnerScope.GUEST_OWNER_ID,
     ): Flow<List<DailyTrendTuple>>
 
     @Query(
@@ -416,7 +472,8 @@ interface AnalyticsDao {
             COALESCE(SUM(CASE WHEN is_correct = 1 THEN 1 ELSE 0 END), 0) AS correct_count,
             COALESCE(AVG(CAST(answering_duration_ms AS REAL)), 0.0) AS avg_answering_duration_ms
         FROM question_attempt_events
-        WHERE answered_at_epoch_ms >= :windowStartEpochMs
+        WHERE owner_id = :ownerId
+          AND answered_at_epoch_ms >= :windowStartEpochMs
           AND (:onlyVerifiedPublished = 0 OR is_development_content = 0)
         GROUP BY source_type
         """,
@@ -424,13 +481,15 @@ interface AnalyticsDao {
     fun observeSourceComparisonsInWindow(
         windowStartEpochMs: Long,
         onlyVerifiedPublished: Boolean,
+        ownerId: String = OwnerScope.GUEST_OWNER_ID,
     ): Flow<List<SourceComparisonTuple>>
 
     @Query(
         """
         SELECT COALESCE(SUM(ps.accumulated_time_ms), 0)
         FROM practice_sessions ps
-        WHERE COALESCE(ps.completed_at_epoch_ms, ps.last_active_at_epoch_ms) >= :windowStartEpochMs
+        WHERE ps.owner_id = :ownerId
+          AND COALESCE(ps.completed_at_epoch_ms, ps.last_active_at_epoch_ms) >= :windowStartEpochMs
           AND (
               :onlyVerifiedPublished = 0 OR NOT EXISTS (
                   SELECT 1 FROM practice_session_questions psq
@@ -444,13 +503,15 @@ interface AnalyticsDao {
     fun observePracticeStudyTimeMsInWindow(
         windowStartEpochMs: Long,
         onlyVerifiedPublished: Boolean,
+        ownerId: String = OwnerScope.GUEST_OWNER_ID,
     ): Flow<Long>
 
     @Query(
         """
         SELECT COALESCE(SUM(CAST(time_used_seconds AS INTEGER) * 1000), 0)
         FROM mock_exam_attempts
-        WHERE status IN ('SUBMITTED', 'AUTO_SUBMITTED')
+        WHERE owner_id = :ownerId
+          AND status IN ('SUBMITTED', 'AUTO_SUBMITTED')
           AND COALESCE(submitted_at_epoch_ms, created_at_epoch_ms) >= :windowStartEpochMs
           AND (:onlyVerifiedPublished = 0 OR is_development_simulation = 0)
         """,
@@ -458,6 +519,7 @@ interface AnalyticsDao {
     fun observeMockStudyTimeMsInWindow(
         windowStartEpochMs: Long,
         onlyVerifiedPublished: Boolean,
+        ownerId: String = OwnerScope.GUEST_OWNER_ID,
     ): Flow<Long>
 
     @Query(
@@ -474,7 +536,8 @@ interface AnalyticsDao {
             ) AS eligible_question_count,
             (
                 SELECT COUNT(DISTINCT e.question_id) FROM question_attempt_events e
-                WHERE e.subject_id = s.subject_id
+                WHERE e.owner_id = :ownerId
+                  AND e.subject_id = s.subject_id
                   AND (:onlyVerifiedPublished = 0 OR e.is_development_content = 0)
             ) AS attempted_distinct_count
         FROM subjects s
@@ -482,48 +545,112 @@ interface AnalyticsDao {
         ORDER BY s.display_order ASC
         """,
     )
-    fun observeSubjectPracticeCoverage(onlyVerifiedPublished: Boolean): Flow<List<SubjectPracticeCountTuple>>
+    fun observeSubjectPracticeCoverage(
+        onlyVerifiedPublished: Boolean,
+        ownerId: String = OwnerScope.GUEST_OWNER_ID,
+    ): Flow<List<SubjectPracticeCountTuple>>
 }
 
 @Dao
 interface DailyChallengeDao {
 
-    @Transaction
-    @Query("SELECT * FROM daily_challenges WHERE date_key = :dateKey")
-    fun observeChallengeWithQuestions(dateKey: String): Flow<DailyChallengeWithQuestions?>
+    @Query("SELECT * FROM daily_challenges WHERE owner_id = :ownerId AND date_key = :dateKey")
+    fun observeChallengeEntity(
+        dateKey: String,
+        ownerId: String = OwnerScope.GUEST_OWNER_ID,
+    ): Flow<DailyChallengeEntity?>
+
+    @Query(
+        """
+        SELECT * FROM daily_challenge_questions
+        WHERE owner_id = :ownerId AND date_key = :dateKey
+        ORDER BY order_index ASC
+        """,
+    )
+    fun observeChallengeQuestionEntities(
+        dateKey: String,
+        ownerId: String = OwnerScope.GUEST_OWNER_ID,
+    ): Flow<List<DailyChallengeQuestionEntity>>
+
+    fun observeChallengeWithQuestions(
+        dateKey: String,
+        ownerId: String = OwnerScope.GUEST_OWNER_ID,
+    ): Flow<DailyChallengeWithQuestions?> =
+        combine(
+            observeChallengeEntity(dateKey = dateKey, ownerId = ownerId),
+            observeChallengeQuestionEntities(dateKey = dateKey, ownerId = ownerId),
+        ) { challenge, questions ->
+            challenge?.let { DailyChallengeWithQuestions(challenge = it, questions = questions) }
+        }
+
+    @Query("SELECT * FROM daily_challenges WHERE owner_id = :ownerId AND date_key = :dateKey")
+    suspend fun getChallengeEntity(
+        dateKey: String,
+        ownerId: String = OwnerScope.GUEST_OWNER_ID,
+    ): DailyChallengeEntity?
+
+    @Query(
+        """
+        SELECT * FROM daily_challenge_questions
+        WHERE owner_id = :ownerId AND date_key = :dateKey
+        ORDER BY order_index ASC
+        """,
+    )
+    suspend fun getChallengeQuestionEntities(
+        dateKey: String,
+        ownerId: String = OwnerScope.GUEST_OWNER_ID,
+    ): List<DailyChallengeQuestionEntity>
 
     @Transaction
-    @Query("SELECT * FROM daily_challenges WHERE date_key = :dateKey")
-    suspend fun getChallengeWithQuestions(dateKey: String): DailyChallengeWithQuestions?
+    suspend fun getChallengeWithQuestions(
+        dateKey: String,
+        ownerId: String = OwnerScope.GUEST_OWNER_ID,
+    ): DailyChallengeWithQuestions? {
+        val challenge = getChallengeEntity(dateKey = dateKey, ownerId = ownerId) ?: return null
+        val questions = getChallengeQuestionEntities(dateKey = dateKey, ownerId = ownerId)
+        return DailyChallengeWithQuestions(challenge = challenge, questions = questions)
+    }
 
-    @Query("SELECT * FROM daily_challenges ORDER BY date_key DESC")
-    fun observeAllChallenges(): Flow<List<DailyChallengeEntity>>
+    @Query("SELECT * FROM daily_challenges WHERE owner_id = :ownerId ORDER BY date_key DESC")
+    fun observeAllChallenges(
+        ownerId: String = OwnerScope.GUEST_OWNER_ID,
+    ): Flow<List<DailyChallengeEntity>>
 
-    @Query("SELECT * FROM daily_challenges ORDER BY date_key DESC")
-    suspend fun getAllChallenges(): List<DailyChallengeEntity>
+    @Query("SELECT * FROM daily_challenges WHERE owner_id = :ownerId ORDER BY date_key DESC")
+    suspend fun getAllChallenges(
+        ownerId: String = OwnerScope.GUEST_OWNER_ID,
+    ): List<DailyChallengeEntity>
 
     @Query(
         """
         SELECT date_key FROM daily_challenges
-        WHERE status = 'COMPLETED'
+        WHERE owner_id = :ownerId
+          AND status = 'COMPLETED'
           AND (:onlyVerifiedPublished = 0 OR is_development_content = 0)
         ORDER BY date_key DESC
         """,
     )
-    fun observeCompletedDateKeys(onlyVerifiedPublished: Boolean): Flow<List<String>>
+    fun observeCompletedDateKeys(
+        onlyVerifiedPublished: Boolean,
+        ownerId: String = OwnerScope.GUEST_OWNER_ID,
+    ): Flow<List<String>>
 
     @Query(
         """
         SELECT DISTINCT dcq.question_id
         FROM daily_challenge_questions dcq
-        INNER JOIN daily_challenges dc ON dc.date_key = dcq.date_key
-        WHERE dc.date_key >= :sinceDateKey
+        INNER JOIN daily_challenges dc
+            ON dc.owner_id = dcq.owner_id
+           AND dc.date_key = dcq.date_key
+        WHERE dc.owner_id = :ownerId
+          AND dc.date_key >= :sinceDateKey
           AND dc.date_key != :excludeDateKey
         """,
     )
     suspend fun getRecentChallengedQuestionIds(
         sinceDateKey: String,
         excludeDateKey: String,
+        ownerId: String = OwnerScope.GUEST_OWNER_ID,
     ): List<String>
 
     @Insert(onConflict = OnConflictStrategy.IGNORE)
@@ -531,6 +658,12 @@ interface DailyChallengeDao {
 
     @Insert(onConflict = OnConflictStrategy.IGNORE)
     suspend fun insertChallengeQuestions(questions: List<DailyChallengeQuestionEntity>)
+
+    @Upsert
+    suspend fun upsertChallenge(challenge: DailyChallengeEntity)
+
+    @Upsert
+    suspend fun upsertChallengeQuestions(questions: List<DailyChallengeQuestionEntity>)
 
     @Transaction
     suspend fun insertChallengeWithQuestions(
@@ -545,13 +678,25 @@ interface DailyChallengeDao {
         return true
     }
 
+    @Transaction
+    suspend fun upsertChallengeWithQuestions(
+        challenge: DailyChallengeEntity,
+        questions: List<DailyChallengeQuestionEntity>,
+    ) {
+        upsertChallenge(challenge)
+        if (questions.isNotEmpty()) {
+            upsertChallengeQuestions(questions)
+        }
+    }
+
     @Query(
         """
         UPDATE daily_challenges
         SET practice_session_id = :practiceSessionId,
             status = :status,
-            started_at_epoch_ms = COALESCE(started_at_epoch_ms, :startedAtEpochMs)
-        WHERE date_key = :dateKey
+            started_at_epoch_ms = COALESCE(started_at_epoch_ms, :startedAtEpochMs),
+            updated_at_epoch_ms = :startedAtEpochMs
+        WHERE owner_id = :ownerId AND date_key = :dateKey
         """,
     )
     suspend fun attachPracticeSession(
@@ -559,6 +704,7 @@ interface DailyChallengeDao {
         practiceSessionId: String,
         status: DailyChallengeStatus,
         startedAtEpochMs: Long,
+        ownerId: String = OwnerScope.GUEST_OWNER_ID,
     )
 
     @Query(
@@ -569,8 +715,9 @@ interface DailyChallengeDao {
             wrong_count = :wrongCount,
             unanswered_count = :unansweredCount,
             duration_ms = :durationMs,
-            completed_at_epoch_ms = :completedAtEpochMs
-        WHERE date_key = :dateKey
+            completed_at_epoch_ms = :completedAtEpochMs,
+            updated_at_epoch_ms = :updatedAtEpochMs
+        WHERE owner_id = :ownerId AND date_key = :dateKey
         """,
     )
     suspend fun updateChallengeStats(
@@ -581,5 +728,7 @@ interface DailyChallengeDao {
         unansweredCount: Int,
         durationMs: Long,
         completedAtEpochMs: Long?,
+        updatedAtEpochMs: Long = completedAtEpochMs ?: System.currentTimeMillis(),
+        ownerId: String = OwnerScope.GUEST_OWNER_ID,
     )
 }

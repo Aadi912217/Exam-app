@@ -1,0 +1,667 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null && request.auth.uid != null && request.auth.uid.size() > 0;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidCompositeId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 256 && id.matches('^[a-zA-Z0-9_:\\-]+$');
+    }
+
+    function isValidDateKey(dateKey) {
+      return dateKey is string && dateKey.size() == 10 && dateKey.matches('^\\d{4}-\\d{2}-\\d{2}$');
+    }
+
+    function isValidServerTimestamp(ts) {
+      return ts is timestamp && ts <= request.time;
+    }
+
+    function isValidOptionalString(data, key, maxLen) {
+      return !(key in data) || (data[key] is string && data[key].size() <= maxLen);
+    }
+
+    function isValidOptionalInt(data, key, minVal) {
+      return !(key in data) || (data[key] is int && data[key] >= minVal);
+    }
+
+    function isValidUserProfile(data, userId) {
+      return data.userId == userId &&
+        isValidOptionalString(data, 'displayName', 120) &&
+        isValidOptionalString(data, 'email', 254) &&
+        isValidOptionalString(data, 'photoUrl', 512) &&
+        isValidServerTimestamp(data.createdAt) &&
+        isValidServerTimestamp(data.updatedAt);
+    }
+
+    function isValidUserPreferences(data, userId) {
+      return data.userId == userId &&
+        data.onboardingCompleted is bool &&
+        data.selectedExamIds is list &&
+        data.selectedExamIds.size() <= 50 &&
+        (data.selectedExamIds.size() == 0 || data.selectedExamIds[0] is string) &&
+        data.dailyQuestionTarget is int &&
+        data.dailyQuestionTarget >= 5 &&
+        data.dailyQuestionTarget <= 200 &&
+        data.wifiOnlyDownloads is bool &&
+        data.cloudSyncEnabled is bool &&
+        data.updatedAtEpochMs is int &&
+        data.updatedAtEpochMs >= 0 &&
+        isValidServerTimestamp(data.updatedAt);
+    }
+
+    function isValidBookmark(data, userId, questionId) {
+      return data.userId == userId &&
+        data.questionId == questionId &&
+        data.createdAtEpochMs is int &&
+        data.createdAtEpochMs >= 0 &&
+        data.isDeleted is bool &&
+        data.updatedAtEpochMs is int &&
+        data.updatedAtEpochMs >= 0 &&
+        isValidServerTimestamp(data.updatedAt);
+    }
+
+    function isValidAttemptEvent(data, userId, eventId) {
+      return data.userId == userId &&
+        data.eventId == eventId &&
+        data.sourceType in ['PRACTICE', 'MOCK_EXAM', 'DAILY_CHALLENGE'] &&
+        data.sourceId is string && data.sourceId.size() >= 1 && data.sourceId.size() <= 128 &&
+        data.questionId is string && data.questionId.size() >= 1 && data.questionId.size() <= 128 &&
+        data.subjectId is string && data.subjectId.size() >= 1 && data.subjectId.size() <= 64 &&
+        data.topicId is string && data.topicId.size() >= 1 && data.topicId.size() <= 64 &&
+        data.difficulty in ['EASY', 'MEDIUM', 'HARD'] &&
+        data.selectedOptionId is string && data.selectedOptionId.size() >= 1 && data.selectedOptionId.size() <= 32 &&
+        data.isCorrect is bool &&
+        data.answeringDurationMs is int && data.answeringDurationMs >= 0 &&
+        data.answeredAtEpochMs is int && data.answeredAtEpochMs >= 0 &&
+        isValidDateKey(data.karachiDateKey) &&
+        data.isMistakeRevision is bool &&
+        data.contentVersion is int && data.contentVersion >= 1 &&
+        data.verificationStatusSnapshot == 'VERIFIED' &&
+        data.publicationStatusSnapshot == 'PUBLISHED' &&
+        data.isDevelopmentContent == false &&
+        data.updatedAtEpochMs is int && data.updatedAtEpochMs >= 0 &&
+        isValidServerTimestamp(data.updatedAt);
+    }
+
+    function isValidPracticeSession(data, userId, sessionId) {
+      return data.userId == userId &&
+        data.sessionId == sessionId &&
+        data.practiceMode is string && data.practiceMode.size() >= 1 && data.practiceMode.size() <= 32 &&
+        data.feedbackMode is string && data.feedbackMode.size() >= 1 && data.feedbackMode.size() <= 32 &&
+        data.title is string && data.title.size() >= 1 && data.title.size() <= 200 &&
+        isValidOptionalString(data, 'filterTopicId', 128) &&
+        isValidOptionalString(data, 'filterExamId', 128) &&
+        data.difficultyFilter is string && data.difficultyFilter.size() >= 1 && data.difficultyFilter.size() <= 32 &&
+        data.attemptFilter is string && data.attemptFilter.size() >= 1 && data.attemptFilter.size() <= 32 &&
+        data.status is string && data.status.size() >= 1 && data.status.size() <= 32 &&
+        data.totalQuestions is int && data.totalQuestions >= 0 &&
+        data.correctCount is int && data.correctCount >= 0 &&
+        data.wrongCount is int && data.wrongCount >= 0 &&
+        data.unansweredCount is int && data.unansweredCount >= 0 &&
+        data.startedAtEpochMs is int && data.startedAtEpochMs >= 0 &&
+        isValidOptionalInt(data, 'completedAtEpochMs', 0) &&
+        data.accumulatedTimeMs is int && data.accumulatedTimeMs >= 0 &&
+        data.lastActiveAtEpochMs is int && data.lastActiveAtEpochMs >= 0 &&
+        isValidOptionalString(data, 'challengeDateKey', 10) &&
+        data.isDevelopmentContent == false &&
+        data.updatedAtEpochMs is int && data.updatedAtEpochMs >= 0 &&
+        isValidServerTimestamp(data.updatedAt);
+    }
+
+    function isValidMockAttempt(data, userId, attemptId) {
+      return data.userId == userId &&
+        data.attemptId == attemptId &&
+        isValidOptionalString(data, 'blueprintId', 128) &&
+        data.blueprintType is string && data.blueprintType.size() >= 1 && data.blueprintType.size() <= 64 &&
+        data.verificationStatus is string && data.verificationStatus.size() >= 1 && data.verificationStatus.size() <= 64 &&
+        isValidOptionalString(data, 'examId', 128) &&
+        isValidOptionalString(data, 'authorityId', 64) &&
+        data.titleSnapshot is string && data.titleSnapshot.size() >= 1 && data.titleSnapshot.size() <= 200 &&
+        data.durationSecondsSnapshot is int && data.durationSecondsSnapshot > 0 &&
+        data.totalQuestionsSnapshot is int && data.totalQuestionsSnapshot > 0 &&
+        data.positiveMarksSnapshot is string && data.positiveMarksSnapshot.size() >= 1 && data.positiveMarksSnapshot.size() <= 16 &&
+        data.negativeMarksSnapshot is string && data.negativeMarksSnapshot.size() >= 1 && data.negativeMarksSnapshot.size() <= 16 &&
+        data.unattemptedMarksSnapshot is string && data.unattemptedMarksSnapshot.size() >= 1 && data.unattemptedMarksSnapshot.size() <= 16 &&
+        isValidOptionalString(data, 'passingPercentageSnapshot', 16) &&
+        data.status in ['SUBMITTED', 'AUTO_SUBMITTED'] &&
+        isValidOptionalInt(data, 'submittedAtEpochMs', 0) &&
+        data.timeUsedSeconds is int && data.timeUsedSeconds >= 0 &&
+        data.clockAnomalyDetected is bool &&
+        data.isDevelopmentSimulation == false &&
+        isValidOptionalString(data, 'rawScore', 32) &&
+        isValidOptionalString(data, 'maxScore', 32) &&
+        isValidOptionalString(data, 'percentageScore', 32) &&
+        data.correctCount is int && data.correctCount >= 0 &&
+        data.incorrectCount is int && data.incorrectCount >= 0 &&
+        data.unansweredCount is int && data.unansweredCount >= 0 &&
+        data.createdAtEpochMs is int && data.createdAtEpochMs >= 0 &&
+        data.updatedAtEpochMs is int && data.updatedAtEpochMs >= 0 &&
+        isValidServerTimestamp(data.updatedAt);
+    }
+
+    function isValidDailyChallenge(data, userId, dateKey) {
+      return data.userId == userId &&
+        data.dateKey == dateKey &&
+        isValidDateKey(data.dateKey) &&
+        data.challengeId is string && data.challengeId.size() >= 1 && data.challengeId.size() <= 128 &&
+        data.questionCount is int && data.questionCount >= 0 && data.questionCount <= 50 &&
+        data.status is string && data.status.size() >= 1 && data.status.size() <= 32 &&
+        data.correctCount is int && data.correctCount >= 0 &&
+        data.wrongCount is int && data.wrongCount >= 0 &&
+        data.unansweredCount is int && data.unansweredCount >= 0 &&
+        data.durationMs is int && data.durationMs >= 0 &&
+        data.createdAtEpochMs is int && data.createdAtEpochMs >= 0 &&
+        isValidOptionalInt(data, 'startedAtEpochMs', 0) &&
+        isValidOptionalInt(data, 'completedAtEpochMs', 0) &&
+        data.questionIds is list && data.questionIds.size() <= 50 &&
+        (data.questionIds.size() == 0 || data.questionIds[0] is string) &&
+        data.isDevelopmentContent == false &&
+        data.updatedAtEpochMs is int && data.updatedAtEpochMs >= 0 &&
+        isValidServerTimestamp(data.updatedAt);
+    }
+
+    function isValidQuestionReport(data, userId, reportId) {
+      return data.userId == userId &&
+        data.reportId == reportId &&
+        data.questionId is string && data.questionId.size() >= 1 && data.questionId.size() <= 128 &&
+        data.contentVersion is int && data.contentVersion >= 1 &&
+        data.reportType in [
+          'WRONG_ANSWER',
+          'TYPO_GRAMMAR',
+          'OUTDATED_FACT',
+          'AMBIGUOUS_QUESTION',
+          'SYLLABUS_MISMATCH',
+          'OTHER'
+        ] &&
+        data.details is string && data.details.size() <= 500 &&
+        data.createdAtEpochMs is int && data.createdAtEpochMs >= 0 &&
+        data.updatedAtEpochMs is int && data.updatedAtEpochMs >= 0 &&
+        isValidServerTimestamp(data.updatedAt);
+    }
+
+    function isValidInstalledPackState(data, userId, packId) {
+      return data.userId == userId &&
+        data.packId == packId &&
+        data.installedVersion is int && data.installedVersion >= 0 &&
+        data.installState is string && data.installState.size() >= 1 && data.installState.size() <= 32 &&
+        data.updatedAtEpochMs is int && data.updatedAtEpochMs >= 0 &&
+        isValidServerTimestamp(data.updatedAt);
+    }
+
+    // Authenticated user profile & private subcollections
+    match /users/{userId} {
+      allow get, list: if isOwner(userId);
+
+      allow create: if isValidId(userId) &&
+        isOwner(userId) &&
+        incoming().keys().hasAll(['userId', 'createdAt', 'updatedAt']) &&
+        incoming().keys().hasOnly(['userId', 'displayName', 'email', 'photoUrl', 'createdAt', 'updatedAt']) &&
+        isValidUserProfile(incoming(), userId);
+
+      allow update: if isValidId(userId) &&
+        isOwner(userId) &&
+        incoming().userId == existing().userId &&
+        incoming().createdAt == existing().createdAt &&
+        isValidUserProfile(incoming(), userId) &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'email', 'photoUrl', 'updatedAt']);
+
+      allow delete: if isValidId(userId) && isOwner(userId);
+
+      match /preferences/{prefId} {
+        allow get, list: if isOwner(userId);
+
+        allow create: if isValidId(userId) &&
+          isValidId(prefId) &&
+          prefId == 'preferences' &&
+          isOwner(userId) &&
+          incoming().keys().hasAll([
+            'userId',
+            'onboardingCompleted',
+            'selectedExamIds',
+            'dailyQuestionTarget',
+            'wifiOnlyDownloads',
+            'cloudSyncEnabled',
+            'updatedAtEpochMs',
+            'updatedAt'
+          ]) &&
+          incoming().keys().hasOnly([
+            'userId',
+            'onboardingCompleted',
+            'selectedExamIds',
+            'dailyQuestionTarget',
+            'wifiOnlyDownloads',
+            'cloudSyncEnabled',
+            'updatedAtEpochMs',
+            'updatedAt'
+          ]) &&
+          isValidUserPreferences(incoming(), userId);
+
+        allow update: if isValidId(userId) &&
+          isValidId(prefId) &&
+          prefId == 'preferences' &&
+          isOwner(userId) &&
+          incoming().userId == existing().userId &&
+          isValidUserPreferences(incoming(), userId) &&
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'onboardingCompleted',
+            'selectedExamIds',
+            'dailyQuestionTarget',
+            'wifiOnlyDownloads',
+            'cloudSyncEnabled',
+            'updatedAtEpochMs',
+            'updatedAt'
+          ]);
+
+        allow delete: if isValidId(userId) && isValidId(prefId) && isOwner(userId);
+      }
+
+      match /bookmarks/{questionId} {
+        allow get, list: if isOwner(userId);
+
+        allow create: if isValidId(userId) &&
+          isValidId(questionId) &&
+          isOwner(userId) &&
+          incoming().keys().hasAll(['userId', 'questionId', 'createdAtEpochMs', 'isDeleted', 'updatedAtEpochMs', 'updatedAt']) &&
+          incoming().keys().hasOnly(['userId', 'questionId', 'createdAtEpochMs', 'isDeleted', 'updatedAtEpochMs', 'updatedAt']) &&
+          isValidBookmark(incoming(), userId, questionId);
+
+        allow update: if isValidId(userId) &&
+          isValidId(questionId) &&
+          isOwner(userId) &&
+          incoming().userId == existing().userId &&
+          incoming().questionId == existing().questionId &&
+          incoming().createdAtEpochMs == existing().createdAtEpochMs &&
+          isValidBookmark(incoming(), userId, questionId) &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['isDeleted', 'updatedAtEpochMs', 'updatedAt']);
+
+        allow delete: if isValidId(userId) && isValidId(questionId) && isOwner(userId);
+      }
+
+      match /attemptEvents/{eventId} {
+        allow get, list: if isOwner(userId);
+
+        allow create: if isValidId(userId) &&
+          isValidCompositeId(eventId) &&
+          isOwner(userId) &&
+          incoming().keys().hasAll([
+            'userId',
+            'eventId',
+            'sourceType',
+            'sourceId',
+            'questionId',
+            'subjectId',
+            'topicId',
+            'difficulty',
+            'selectedOptionId',
+            'isCorrect',
+            'answeringDurationMs',
+            'answeredAtEpochMs',
+            'karachiDateKey',
+            'isMistakeRevision',
+            'contentVersion',
+            'verificationStatusSnapshot',
+            'publicationStatusSnapshot',
+            'isDevelopmentContent',
+            'updatedAtEpochMs',
+            'updatedAt'
+          ]) &&
+          incoming().keys().hasOnly([
+            'userId',
+            'eventId',
+            'sourceType',
+            'sourceId',
+            'questionId',
+            'subjectId',
+            'topicId',
+            'difficulty',
+            'selectedOptionId',
+            'isCorrect',
+            'answeringDurationMs',
+            'answeredAtEpochMs',
+            'karachiDateKey',
+            'isMistakeRevision',
+            'contentVersion',
+            'verificationStatusSnapshot',
+            'publicationStatusSnapshot',
+            'isDevelopmentContent',
+            'updatedAtEpochMs',
+            'updatedAt'
+          ]) &&
+          isValidAttemptEvent(incoming(), userId, eventId);
+
+        // Attempt events are immutable facts; permit idempotent re-writes without changing content
+        allow update: if isValidId(userId) &&
+          isValidCompositeId(eventId) &&
+          isOwner(userId) &&
+          incoming().userId == existing().userId &&
+          incoming().eventId == existing().eventId &&
+          incoming().sourceType == existing().sourceType &&
+          incoming().sourceId == existing().sourceId &&
+          incoming().questionId == existing().questionId &&
+          incoming().selectedOptionId == existing().selectedOptionId &&
+          incoming().isCorrect == existing().isCorrect &&
+          incoming().answeredAtEpochMs == existing().answeredAtEpochMs &&
+          isValidAttemptEvent(incoming(), userId, eventId) &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['updatedAtEpochMs', 'updatedAt']);
+
+        allow delete: if isValidId(userId) && isValidCompositeId(eventId) && isOwner(userId);
+      }
+
+      match /practiceSessions/{sessionId} {
+        allow get, list: if isOwner(userId);
+
+        allow create: if isValidId(userId) &&
+          isValidId(sessionId) &&
+          isOwner(userId) &&
+          incoming().keys().hasAll([
+            'userId',
+            'sessionId',
+            'practiceMode',
+            'feedbackMode',
+            'title',
+            'difficultyFilter',
+            'attemptFilter',
+            'status',
+            'totalQuestions',
+            'correctCount',
+            'wrongCount',
+            'unansweredCount',
+            'startedAtEpochMs',
+            'accumulatedTimeMs',
+            'lastActiveAtEpochMs',
+            'isDevelopmentContent',
+            'updatedAtEpochMs',
+            'updatedAt'
+          ]) &&
+          incoming().keys().hasOnly([
+            'userId',
+            'sessionId',
+            'practiceMode',
+            'feedbackMode',
+            'title',
+            'filterTopicId',
+            'filterExamId',
+            'difficultyFilter',
+            'attemptFilter',
+            'status',
+            'totalQuestions',
+            'correctCount',
+            'wrongCount',
+            'unansweredCount',
+            'startedAtEpochMs',
+            'completedAtEpochMs',
+            'accumulatedTimeMs',
+            'lastActiveAtEpochMs',
+            'challengeDateKey',
+            'isDevelopmentContent',
+            'updatedAtEpochMs',
+            'updatedAt'
+          ]) &&
+          isValidPracticeSession(incoming(), userId, sessionId);
+
+        allow update: if isValidId(userId) &&
+          isValidId(sessionId) &&
+          isOwner(userId) &&
+          incoming().userId == existing().userId &&
+          incoming().sessionId == existing().sessionId &&
+          incoming().startedAtEpochMs == existing().startedAtEpochMs &&
+          isValidPracticeSession(incoming(), userId, sessionId) &&
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'status',
+            'correctCount',
+            'wrongCount',
+            'unansweredCount',
+            'completedAtEpochMs',
+            'accumulatedTimeMs',
+            'lastActiveAtEpochMs',
+            'updatedAtEpochMs',
+            'updatedAt'
+          ]);
+
+        allow delete: if isValidId(userId) && isValidId(sessionId) && isOwner(userId);
+      }
+
+      match /mockAttempts/{attemptId} {
+        allow get, list: if isOwner(userId);
+
+        allow create: if isValidId(userId) &&
+          isValidId(attemptId) &&
+          isOwner(userId) &&
+          incoming().keys().hasAll([
+            'userId',
+            'attemptId',
+            'blueprintType',
+            'verificationStatus',
+            'titleSnapshot',
+            'durationSecondsSnapshot',
+            'totalQuestionsSnapshot',
+            'positiveMarksSnapshot',
+            'negativeMarksSnapshot',
+            'unattemptedMarksSnapshot',
+            'status',
+            'timeUsedSeconds',
+            'clockAnomalyDetected',
+            'isDevelopmentSimulation',
+            'correctCount',
+            'incorrectCount',
+            'unansweredCount',
+            'createdAtEpochMs',
+            'updatedAtEpochMs',
+            'updatedAt'
+          ]) &&
+          incoming().keys().hasOnly([
+            'userId',
+            'attemptId',
+            'blueprintId',
+            'blueprintType',
+            'verificationStatus',
+            'examId',
+            'authorityId',
+            'titleSnapshot',
+            'durationSecondsSnapshot',
+            'totalQuestionsSnapshot',
+            'positiveMarksSnapshot',
+            'negativeMarksSnapshot',
+            'unattemptedMarksSnapshot',
+            'passingPercentageSnapshot',
+            'status',
+            'submittedAtEpochMs',
+            'timeUsedSeconds',
+            'clockAnomalyDetected',
+            'isDevelopmentSimulation',
+            'rawScore',
+            'maxScore',
+            'percentageScore',
+            'correctCount',
+            'incorrectCount',
+            'unansweredCount',
+            'createdAtEpochMs',
+            'updatedAtEpochMs',
+            'updatedAt'
+          ]) &&
+          isValidMockAttempt(incoming(), userId, attemptId);
+
+        // Finalized submitted mock attempts are terminal immutable snapshots
+        allow update: if false;
+
+        allow delete: if isValidId(userId) && isValidId(attemptId) && isOwner(userId);
+      }
+
+      match /dailyChallenges/{dateKey} {
+        allow get, list: if isOwner(userId);
+
+        allow create: if isValidId(userId) &&
+          isValidDateKey(dateKey) &&
+          isOwner(userId) &&
+          incoming().keys().hasAll([
+            'userId',
+            'dateKey',
+            'challengeId',
+            'questionCount',
+            'status',
+            'correctCount',
+            'wrongCount',
+            'unansweredCount',
+            'durationMs',
+            'createdAtEpochMs',
+            'questionIds',
+            'isDevelopmentContent',
+            'updatedAtEpochMs',
+            'updatedAt'
+          ]) &&
+          incoming().keys().hasOnly([
+            'userId',
+            'dateKey',
+            'challengeId',
+            'questionCount',
+            'status',
+            'correctCount',
+            'wrongCount',
+            'unansweredCount',
+            'durationMs',
+            'createdAtEpochMs',
+            'startedAtEpochMs',
+            'completedAtEpochMs',
+            'questionIds',
+            'isDevelopmentContent',
+            'updatedAtEpochMs',
+            'updatedAt'
+          ]) &&
+          isValidDailyChallenge(incoming(), userId, dateKey);
+
+        allow update: if isValidId(userId) &&
+          isValidDateKey(dateKey) &&
+          isOwner(userId) &&
+          incoming().userId == existing().userId &&
+          incoming().dateKey == existing().dateKey &&
+          incoming().challengeId == existing().challengeId &&
+          incoming().createdAtEpochMs == existing().createdAtEpochMs &&
+          isValidDailyChallenge(incoming(), userId, dateKey) &&
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'status',
+            'correctCount',
+            'wrongCount',
+            'unansweredCount',
+            'durationMs',
+            'startedAtEpochMs',
+            'completedAtEpochMs',
+            'updatedAtEpochMs',
+            'updatedAt'
+          ]);
+
+        allow delete: if isValidId(userId) && isValidDateKey(dateKey) && isOwner(userId);
+      }
+
+      match /questionReports/{reportId} {
+        allow get, list: if isOwner(userId);
+
+        allow create: if isValidId(userId) &&
+          isValidId(reportId) &&
+          isOwner(userId) &&
+          incoming().keys().hasAll([
+            'userId',
+            'reportId',
+            'questionId',
+            'contentVersion',
+            'reportType',
+            'details',
+            'createdAtEpochMs',
+            'updatedAtEpochMs',
+            'updatedAt'
+          ]) &&
+          incoming().keys().hasOnly([
+            'userId',
+            'reportId',
+            'questionId',
+            'contentVersion',
+            'reportType',
+            'details',
+            'createdAtEpochMs',
+            'updatedAtEpochMs',
+            'updatedAt'
+          ]) &&
+          isValidQuestionReport(incoming(), userId, reportId);
+
+        // Submitted reports are immutable; deletion permitted for account deletion
+        allow update: if false;
+
+        allow delete: if isValidId(userId) && isValidId(reportId) && isOwner(userId);
+      }
+
+      match /installedPackStates/{packId} {
+        allow get, list: if isOwner(userId);
+
+        allow create: if isValidId(userId) &&
+          isValidId(packId) &&
+          isOwner(userId) &&
+          incoming().keys().hasAll([
+            'userId',
+            'packId',
+            'installedVersion',
+            'installState',
+            'updatedAtEpochMs',
+            'updatedAt'
+          ]) &&
+          incoming().keys().hasOnly([
+            'userId',
+            'packId',
+            'installedVersion',
+            'installState',
+            'updatedAtEpochMs',
+            'updatedAt'
+          ]) &&
+          isValidInstalledPackState(incoming(), userId, packId);
+
+        allow update: if isValidId(userId) &&
+          isValidId(packId) &&
+          isOwner(userId) &&
+          incoming().userId == existing().userId &&
+          incoming().packId == existing().packId &&
+          isValidInstalledPackState(incoming(), userId, packId) &&
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'installedVersion',
+            'installState',
+            'updatedAtEpochMs',
+            'updatedAt'
+          ]);
+
+        allow delete: if isValidId(userId) && isValidId(packId) && isOwner(userId);
+      }
+    }
+
+    // Public read-only catalog descriptors for free verified offline packs
+    match /contentPacks/{packId} {
+      allow get, list: if true;
+      allow create, update, delete: if false;
+    }
+
+    match /contentVersions/{versionId} {
+      allow get, list: if true;
+      allow create, update, delete: if false;
+    }
+  }
+}

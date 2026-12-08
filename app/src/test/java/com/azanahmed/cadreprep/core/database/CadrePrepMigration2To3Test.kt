@@ -141,9 +141,9 @@ class CadrePrepMigration2To3Test {
         }
         v2Helper.close()
 
-        // 2. Open with Room v3 using ONLY MIGRATION_2_3 (strict schema validation!)
+        // 2. Open with Room using all migrations up to the current schema version (strict schema validation!)
         val migratedDb = Room.databaseBuilder(context, CadrePrepDatabase::class.java, dbFile.absolutePath)
-            .addMigrations(DatabaseMigrations.MIGRATION_2_3)
+            .addMigrations(*DatabaseMigrations.ALL_MIGRATIONS)
             .allowMainThreadQueries()
             .build()
         openDb = migratedDb
@@ -234,11 +234,21 @@ class CadrePrepMigration2To3Test {
         assertNotNull(loadedDc)
         assertEquals(1, loadedDc!!.questions.size)
 
-        // Unique index on (source_type, source_id, question_id) must reject duplicate source-question with different eventId
+        // Unique index on (owner_id, source_type, source_id, question_id) must reject duplicate source-question with different eventId
         var duplicateSourceRejected = false
         try {
             migratedDb.openHelper.writableDatabase.execSQL(
-                "INSERT INTO question_attempt_events VALUES ('different_id', 'PRACTICE', 'sess_mig23_1', 'q_mig23_1', 'pak_studies', 'pak_geo', 'EASY', 'a', 1, 4000, 1760000051000, '2025-10-09', 0, 0, 'VERIFIED', 'PUBLISHED')",
+                """
+                INSERT INTO question_attempt_events (
+                    event_id, source_type, source_id, question_id, subject_id, topic_id,
+                    difficulty, selected_option_id, is_correct, answering_duration_ms,
+                    answered_at_epoch_ms, karachi_date_key, is_mistake_revision, is_development_content,
+                    verification_status_snapshot, publication_status_snapshot
+                ) VALUES (
+                    'different_id', 'PRACTICE', 'sess_mig23_1', 'q_mig23_1', 'pak_studies', 'pak_geo',
+                    'EASY', 'a', 1, 4000, 1760000051000, '2025-10-09', 0, 0, 'VERIFIED', 'PUBLISHED'
+                )
+                """.trimIndent(),
             )
         } catch (_: SQLiteConstraintException) {
             duplicateSourceRejected = true

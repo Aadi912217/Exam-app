@@ -11,6 +11,7 @@ import com.azanahmed.cadreprep.core.database.entity.QuestionExamLinkEntity
 import com.azanahmed.cadreprep.core.database.entity.QuestionOptionEntity
 import com.azanahmed.cadreprep.core.database.entity.QuestionWithRelations
 import com.azanahmed.cadreprep.core.model.Difficulty
+import com.azanahmed.cadreprep.core.model.OwnerScope
 import kotlinx.coroutines.flow.Flow
 
 @Dao
@@ -41,10 +42,14 @@ interface QuestionDao {
           ))
           AND (:attemptMode = 'ALL'
               OR (:attemptMode = 'UNATTEMPTED_ONLY' AND NOT EXISTS (
-                    SELECT 1 FROM practice_answers pa WHERE pa.question_id = q.question_id
+                    SELECT 1 FROM practice_answers pa
+                    INNER JOIN practice_sessions ps ON ps.session_id = pa.session_id
+                    WHERE ps.owner_id = :ownerId AND pa.question_id = q.question_id
               ))
               OR (:attemptMode = 'PREVIOUSLY_ATTEMPTED' AND EXISTS (
-                    SELECT 1 FROM practice_answers pa WHERE pa.question_id = q.question_id
+                    SELECT 1 FROM practice_answers pa
+                    INNER JOIN practice_sessions ps ON ps.session_id = pa.session_id
+                    WHERE ps.owner_id = :ownerId AND pa.question_id = q.question_id
               )))
         """,
     )
@@ -56,6 +61,7 @@ interface QuestionDao {
         difficulty: Difficulty?,
         examId: String?,
         attemptMode: String,
+        ownerId: String = OwnerScope.GUEST_OWNER_ID,
     ): Flow<Int>
 
     @Query(
@@ -73,10 +79,14 @@ interface QuestionDao {
           ))
           AND (:attemptMode = 'ALL'
               OR (:attemptMode = 'UNATTEMPTED_ONLY' AND NOT EXISTS (
-                    SELECT 1 FROM practice_answers pa WHERE pa.question_id = q.question_id
+                    SELECT 1 FROM practice_answers pa
+                    INNER JOIN practice_sessions ps ON ps.session_id = pa.session_id
+                    WHERE ps.owner_id = :ownerId AND pa.question_id = q.question_id
               ))
               OR (:attemptMode = 'PREVIOUSLY_ATTEMPTED' AND EXISTS (
-                    SELECT 1 FROM practice_answers pa WHERE pa.question_id = q.question_id
+                    SELECT 1 FROM practice_answers pa
+                    INNER JOIN practice_sessions ps ON ps.session_id = pa.session_id
+                    WHERE ps.owner_id = :ownerId AND pa.question_id = q.question_id
               )))
         ORDER BY q.subject_id ASC, q.topic_id ASC, q.question_id ASC
         """,
@@ -89,6 +99,7 @@ interface QuestionDao {
         difficulty: Difficulty?,
         examId: String?,
         attemptMode: String,
+        ownerId: String = OwnerScope.GUEST_OWNER_ID,
     ): List<String>
 
     @Transaction
@@ -98,6 +109,9 @@ interface QuestionDao {
     @Transaction
     @Query("SELECT * FROM questions WHERE question_id = :questionId")
     suspend fun getQuestionWithRelationsById(questionId: String): QuestionWithRelations?
+
+    @Query("SELECT * FROM questions WHERE pack_id = :packId")
+    suspend fun getQuestionsByPackId(packId: String): List<QuestionEntity>
 
     @Query("SELECT normalized_stem_hash FROM questions")
     suspend fun getAllNormalizedStemHashes(): List<String>
@@ -139,6 +153,32 @@ interface QuestionDao {
         """,
     )
     suspend fun retireMissingPackQuestions(packId: String, activeQuestionIds: List<String>)
+
+    @Query(
+        """
+        UPDATE questions
+        SET verification_status = 'RETIRED', publication_status = 'ARCHIVED'
+        WHERE pack_id = :packId
+        """,
+    )
+    suspend fun retireAllQuestionsInPack(packId: String)
+
+    @Query(
+        """
+        DELETE FROM questions
+        WHERE pack_id = :packId
+          AND NOT EXISTS (SELECT 1 FROM practice_session_questions psq WHERE psq.question_id = questions.question_id)
+          AND NOT EXISTS (SELECT 1 FROM practice_answers pa WHERE pa.question_id = questions.question_id)
+          AND NOT EXISTS (SELECT 1 FROM mock_attempt_questions maq WHERE maq.question_id = questions.question_id)
+          AND NOT EXISTS (SELECT 1 FROM mock_attempt_answers maa WHERE maa.question_id = questions.question_id)
+          AND NOT EXISTS (SELECT 1 FROM bookmarks b WHERE b.question_id = questions.question_id)
+          AND NOT EXISTS (SELECT 1 FROM question_reports qr WHERE qr.question_id = questions.question_id)
+          AND NOT EXISTS (SELECT 1 FROM question_attempt_events qae WHERE qae.question_id = questions.question_id)
+          AND NOT EXISTS (SELECT 1 FROM user_progress up WHERE up.question_id = questions.question_id)
+          AND NOT EXISTS (SELECT 1 FROM daily_challenge_questions dcq WHERE dcq.question_id = questions.question_id)
+        """,
+    )
+    suspend fun deleteUnreferencedQuestionsInPack(packId: String): Int
 
     @Transaction
     suspend fun upsertQuestionPackBatch(

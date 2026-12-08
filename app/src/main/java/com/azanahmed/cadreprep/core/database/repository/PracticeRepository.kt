@@ -20,6 +20,7 @@ import com.azanahmed.cadreprep.core.model.DailyChallengeStatus
 import com.azanahmed.cadreprep.core.model.Difficulty
 import com.azanahmed.cadreprep.core.model.DifficultyFilter
 import com.azanahmed.cadreprep.core.model.FeedbackMode
+import com.azanahmed.cadreprep.core.model.OwnerScope
 import com.azanahmed.cadreprep.core.model.PracticeAnswer
 import com.azanahmed.cadreprep.core.model.PracticeMode
 import com.azanahmed.cadreprep.core.model.PracticeReviewItem
@@ -27,12 +28,17 @@ import com.azanahmed.cadreprep.core.model.PracticeSession
 import com.azanahmed.cadreprep.core.model.PracticeSessionDetail
 import com.azanahmed.cadreprep.core.model.PracticeSessionStatus
 import com.azanahmed.cadreprep.core.model.PracticeSetupConfig
+import com.azanahmed.cadreprep.core.sync.ActiveOwnerProvider
+import com.azanahmed.cadreprep.core.sync.SyncOutboxWriter
 import java.util.UUID
 import kotlin.random.Random
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.emitAll
+import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.withContext
@@ -93,6 +99,7 @@ interface PracticeRepository {
     ): Result<PracticeSession>
 }
 
+@OptIn(ExperimentalCoroutinesApi::class)
 class RoomPracticeRepository(
     private val database: CadrePrepDatabase,
     private val practiceDao: PracticeDao,
@@ -105,15 +112,29 @@ class RoomPracticeRepository(
     private val dispatchers: AppDispatchers,
     private val clock: AppClock,
     private val random: Random = Random.Default,
+    private val activeOwnerProvider: ActiveOwnerProvider? = null,
+    private val syncOutboxWriter: SyncOutboxWriter? = null,
 ) : PracticeRepository {
 
+    private fun ownerIdFlow(): Flow<String> =
+        activeOwnerProvider?.activeOwnerId ?: flowOf(OwnerScope.GUEST_OWNER_ID)
+
+    private suspend fun currentOwnerId(): String =
+        activeOwnerProvider?.ensureInitialized() ?: OwnerScope.GUEST_OWNER_ID
+
     override fun observeInProgressSession(): Flow<PracticeSession?> =
-        practiceDao.observeLatestInProgressSession()
+        ownerIdFlow()
+            .flatMapLatest { ownerId ->
+                practiceDao.observeLatestInProgressSession(ownerId)
+            }
             .map { it?.toDomain() }
             .flowOn(dispatchers.io)
 
     override fun observeCompletedSessions(): Flow<List<PracticeSession>> =
-        practiceDao.observeCompletedSessions()
+        ownerIdFlow()
+            .flatMapLatest { ownerId ->
+                practiceDao.observeCompletedSessions(ownerId)
+            }
             .map { sessions ->
                 sessions.map { entity ->
                     PracticeSession(
@@ -144,46 +165,51 @@ class RoomPracticeRepository(
             .flowOn(dispatchers.io)
 
     override fun observeSessionDetail(sessionId: String): Flow<PracticeSessionDetail?> =
-        combine(
-            practiceDao.observeSessionWithRelations(sessionId),
-            interactionDao.observeBookmarkedQuestionIds(),
-        ) { sessionRel, bookmarkedIds ->
-            if (sessionRel == null) {
-                null
-            } else {
-                val orderedIds = sessionRel.sessionQuestions
-                    .sortedBy { it.orderIndex }
-                    .map { it.questionId }
-                val questions = questionRepository.getQuestionsByIds(orderedIds)
-                val questionsById = questions.associateBy { it.questionId }
-                val answersByQuestionId = sessionRel.answers.associate { it.questionId to it.toDomain() }
-                val bookmarkedSet = bookmarkedIds.toSet()
+        ownerIdFlow().flatMapLatest { ownerId ->
+            combine(
+                practiceDao.observeSessionWithRelations(sessionId),
+                interactionDao.observeBookmarkedQuestionIds(ownerId),
+            ) { sessionRel, bookmarkedIds ->
+                if (sessionRel == null || sessionRel.session.ownerId != ownerId) {
+                    null
+                } else {
+                    val orderedIds = sessionRel.sessionQuestions
+                        .sortedBy { it.orderIndex }
+                        .map { it.questionId }
+                    val questions = questionRepository.getQuestionsByIds(orderedIds)
+                    val questionsById = questions.associateBy { it.questionId }
+                    val answersByQuestionId = sessionRel.answers.associate { it.questionId to it.toDomain() }
+                    val bookmarkedSet = bookmarkedIds.toSet()
 
-                val items = sessionRel.sessionQuestions
-                    .sortedBy { it.orderIndex }
-                    .mapNotNull { sq ->
-                        val q = questionsById[sq.questionId] ?: return@mapNotNull null
-                        PracticeReviewItem(
-                            orderIndex = sq.orderIndex,
-                            question = q,
-                            answer = answersByQuestionId[sq.questionId],
-                            isBookmarked = sq.questionId in bookmarkedSet,
-                        )
-                    }
-                PracticeSessionDetail(
-                    session = sessionRel.toDomain(),
-                    items = items,
-                )
+                    val items = sessionRel.sessionQuestions
+                        .sortedBy { it.orderIndex }
+                        .mapNotNull { sq ->
+                            val q = questionsById[sq.questionId] ?: return@mapNotNull null
+                            PracticeReviewItem(
+                                orderIndex = sq.orderIndex,
+                                question = q,
+                                answer = answersByQuestionId[sq.questionId],
+                                isBookmarked = sq.questionId in bookmarkedSet,
+                            )
+                        }
+                    PracticeSessionDetail(
+                        session = sessionRel.toDomain(),
+                        items = items,
+                    )
+                }
             }
         }.flowOn(dispatchers.io)
 
     override fun observeTodayAnsweredCount(): Flow<Int> = flow {
         val dateKey = KarachiTime.dateKeyForEpochMs(clock.nowEpochMs())
         emitAll(
-            progressDao.observeDistinctAnsweredForDateKey(
-                karachiDateKey = dateKey,
-                onlyVerifiedPublished = !questionRepository.isDebugContentAllowed,
-            ),
+            ownerIdFlow().flatMapLatest { ownerId ->
+                progressDao.observeDistinctAnsweredForDateKey(
+                    karachiDateKey = dateKey,
+                    onlyVerifiedPublished = !questionRepository.isDebugContentAllowed,
+                    ownerId = ownerId,
+                )
+            },
         )
     }.flowOn(dispatchers.io)
 
@@ -204,6 +230,7 @@ class RoomPracticeRepository(
     override suspend fun createSession(config: PracticeSetupConfig): Result<PracticeSession> =
         withContext(dispatchers.io) {
             runCatching {
+                val ownerId = currentOwnerId()
                 val resolved = resolveFilterParameters(config)
                 val matchingIds = questionRepository.getMatchingQuestionIds(
                     subjectIds = resolved.subjectIds,
@@ -247,6 +274,8 @@ class RoomPracticeRepository(
                     completedAtEpochMs = null,
                     accumulatedTimeMs = 0L,
                     lastActiveAtEpochMs = now,
+                    ownerId = ownerId,
+                    updatedAtEpochMs = now,
                 )
 
                 val subjectFilterEntities = resolved.subjectIds.map { subjectId ->
@@ -280,7 +309,8 @@ class RoomPracticeRepository(
         feedbackMode: FeedbackMode,
     ): Result<PracticeSession> = withContext(dispatchers.io) {
         runCatching {
-            val bookmarkedIds = interactionDao.getBookmarkedQuestionIds()
+            val ownerId = currentOwnerId()
+            val bookmarkedIds = interactionDao.getBookmarkedQuestionIds(ownerId)
             val visibleQuestions = questionRepository.getQuestionsByIds(bookmarkedIds)
                 .filter { subjectId == null || it.subjectId == subjectId }
             if (visibleQuestions.isEmpty()) {
@@ -297,6 +327,7 @@ class RoomPracticeRepository(
             }
 
             createDirectQuestionSession(
+                ownerId = ownerId,
                 mode = PracticeMode.BOOKMARK_REVISION,
                 feedbackMode = feedbackMode,
                 title = title,
@@ -312,6 +343,7 @@ class RoomPracticeRepository(
         feedbackMode: FeedbackMode,
     ): Result<PracticeSession> = withContext(dispatchers.io) {
         runCatching {
+            val ownerId = currentOwnerId()
             val distinctIds = questionIds.distinct()
             val visibleQuestions = questionRepository.getQuestionsByIds(distinctIds)
             if (visibleQuestions.isEmpty()) {
@@ -321,6 +353,7 @@ class RoomPracticeRepository(
             }
             val selectedIds = visibleQuestions.map { it.questionId }.distinct()
             createDirectQuestionSession(
+                ownerId = ownerId,
                 mode = PracticeMode.MISTAKES_REVISION,
                 feedbackMode = feedbackMode,
                 title = title,
@@ -379,6 +412,7 @@ class RoomPracticeRepository(
                             answeringDurationMs = safeDuration,
                             answeredAtEpochMs = now,
                             isMistakeRevision = existing.practiceMode == PracticeMode.MISTAKES_REVISION,
+                            ownerIdOverride = existing.ownerId,
                         ),
                     )
                     syncDailyChallengeProgressInsideTransaction(sessionId, completedAtEpochMs = null)
@@ -461,6 +495,18 @@ class RoomPracticeRepository(
                     accumulatedTimeMs = safeTime,
                 )
                 syncDailyChallengeProgressInsideTransaction(sessionId, completedAtEpochMs = now)
+                val rel = practiceDao.getSessionWithRelations(sessionId)
+                if (rel != null && syncOutboxWriter != null) {
+                    val qIds = rel.sessionQuestions.map { it.questionId }
+                    val questions = questionRepository.getQuestionsByIds(qIds)
+                    val containsNonProduction = questions.size != qIds.size ||
+                        questions.any { !it.isProductionApproved }
+                    syncOutboxWriter.enqueuePracticeSession(
+                        ownerId = rel.session.ownerId,
+                        entity = rel.session,
+                        containsNonProductionQuestions = containsNonProduction,
+                    )
+                }
             }
             practiceDao.getSessionWithRelations(sessionId)?.toDomain()
                 ?: error("Session $sessionId not found.")
@@ -468,6 +514,7 @@ class RoomPracticeRepository(
     }
 
     private suspend fun createDirectQuestionSession(
+        ownerId: String,
         mode: PracticeMode,
         feedbackMode: FeedbackMode,
         title: String,
@@ -495,6 +542,8 @@ class RoomPracticeRepository(
             completedAtEpochMs = null,
             accumulatedTimeMs = 0L,
             lastActiveAtEpochMs = now,
+            ownerId = ownerId,
+            updatedAtEpochMs = now,
         )
         val filters = subjectIds.distinct().map { subjectId ->
             PracticeSessionSubjectFilterEntity(sessionId = sessionId, subjectId = subjectId)
@@ -522,7 +571,12 @@ class RoomPracticeRepository(
     ) {
         val session = practiceDao.getSessionEntity(sessionId) ?: return
         val dateKey = session.challengeDateKey ?: return
-        val existingChallenge = dailyChallengeDao.getChallengeWithQuestions(dateKey)?.challenge ?: return
+        val ownerId = session.ownerId
+        val existingWithQuestions = dailyChallengeDao.getChallengeWithQuestions(
+            dateKey = dateKey,
+            ownerId = ownerId,
+        ) ?: return
+        val existingChallenge = existingWithQuestions.challenge
 
         val isCompleted = session.status == PracticeSessionStatus.COMPLETED || completedAtEpochMs != null
         val targetStatus = if (isCompleted) {
@@ -533,6 +587,7 @@ class RoomPracticeRepository(
         val finalCompletedAt = existingChallenge.completedAtEpochMs
             ?: session.completedAtEpochMs
             ?: completedAtEpochMs
+        val now = clock.nowEpochMs()
         dailyChallengeDao.updateChallengeStats(
             dateKey = dateKey,
             status = targetStatus,
@@ -541,7 +596,19 @@ class RoomPracticeRepository(
             unansweredCount = session.unansweredCount,
             durationMs = session.accumulatedTimeMs,
             completedAtEpochMs = if (targetStatus == DailyChallengeStatus.COMPLETED) finalCompletedAt else null,
+            updatedAtEpochMs = now,
+            ownerId = ownerId,
         )
+        if (targetStatus == DailyChallengeStatus.COMPLETED && syncOutboxWriter != null) {
+            val updatedChallenge = dailyChallengeDao.getChallengeEntity(dateKey = dateKey, ownerId = ownerId)
+            if (updatedChallenge != null) {
+                syncOutboxWriter.enqueueDailyChallenge(
+                    ownerId = ownerId,
+                    challenge = updatedChallenge,
+                    questions = existingWithQuestions.questions,
+                )
+            }
+        }
     }
 
     private data class ResolvedFilterParams(

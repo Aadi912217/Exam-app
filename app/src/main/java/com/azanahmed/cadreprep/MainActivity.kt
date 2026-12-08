@@ -18,38 +18,60 @@ import com.azanahmed.cadreprep.core.datastore.PreferencesRepository
 import com.azanahmed.cadreprep.core.designsystem.component.LoadingStateView
 import com.azanahmed.cadreprep.core.designsystem.theme.CadrePrepTheme
 import com.azanahmed.cadreprep.core.di.AppContainer
+import com.azanahmed.cadreprep.core.model.OwnerScope
 import com.azanahmed.cadreprep.core.model.ThemeMode
 import com.azanahmed.cadreprep.core.model.UserPreferences
+import com.azanahmed.cadreprep.core.sync.ActiveOwnerProvider
 import com.azanahmed.cadreprep.navigation.CadrePrepAppShell
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.stateIn
 
 sealed interface MainAppUiState {
     data object Loading : MainAppUiState
-    data class Ready(val preferences: UserPreferences) : MainAppUiState
+    data class Ready(
+        val activeOwnerId: String,
+        val preferences: UserPreferences,
+    ) : MainAppUiState
 }
 
+@OptIn(ExperimentalCoroutinesApi::class)
 class MainViewModel(
+    activeOwnerProvider: ActiveOwnerProvider,
     preferencesRepository: PreferencesRepository,
 ) : ViewModel() {
 
-    val uiState: StateFlow<MainAppUiState> = preferencesRepository.userPreferences
-        .map<UserPreferences, MainAppUiState> { MainAppUiState.Ready(it) }
-        .stateIn(
-            scope = viewModelScope,
-            started = SharingStarted.WhileSubscribed(5_000),
-            initialValue = MainAppUiState.Loading,
-        )
+    val uiState: StateFlow<MainAppUiState> = flow {
+        activeOwnerProvider.ensureInitialized()
+        emit(Unit)
+    }.flatMapLatest {
+        combine(
+            activeOwnerProvider.activeOwnerId,
+            preferencesRepository.userPreferences,
+        ) { ownerId, prefs ->
+            MainAppUiState.Ready(
+                activeOwnerId = ownerId,
+                preferences = prefs,
+            )
+        }
+    }.stateIn(
+        scope = viewModelScope,
+        started = SharingStarted.WhileSubscribed(5_000),
+        initialValue = MainAppUiState.Loading,
+    )
 
     companion object {
         fun provideFactory(
+            activeOwnerProvider: ActiveOwnerProvider,
             preferencesRepository: PreferencesRepository,
         ): ViewModelProvider.Factory = object : ViewModelProvider.Factory {
             @Suppress("UNCHECKED_CAST")
             override fun <T : ViewModel> create(modelClass: Class<T>): T =
-                MainViewModel(preferencesRepository) as T
+                MainViewModel(activeOwnerProvider, preferencesRepository) as T
         }
     }
 }
@@ -71,7 +93,10 @@ fun CadrePrepRoot(
     modifier: Modifier = Modifier,
 ) {
     val mainViewModel: MainViewModel = viewModel(
-        factory = MainViewModel.provideFactory(appContainer.preferencesRepository),
+        factory = MainViewModel.provideFactory(
+            activeOwnerProvider = appContainer.activeOwnerProvider,
+            preferencesRepository = appContainer.preferencesRepository,
+        ),
     )
     val mainUiState by mainViewModel.uiState.collectAsStateWithLifecycle()
 

@@ -5,10 +5,15 @@ import com.azanahmed.cadreprep.core.database.dao.QuestionDao
 import com.azanahmed.cadreprep.core.database.seed.SeedImporter
 import com.azanahmed.cadreprep.core.model.AttemptFilter
 import com.azanahmed.cadreprep.core.model.Difficulty
+import com.azanahmed.cadreprep.core.model.OwnerScope
 import com.azanahmed.cadreprep.core.model.Question
+import com.azanahmed.cadreprep.core.sync.ActiveOwnerProvider
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.emitAll
+import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.withContext
 
@@ -38,15 +43,23 @@ interface QuestionRepository {
     suspend fun getQuestionById(questionId: String): Question?
 }
 
+@OptIn(ExperimentalCoroutinesApi::class)
 class RoomQuestionRepository(
     private val questionDao: QuestionDao,
     private val seedImporter: SeedImporter,
     private val dispatchers: AppDispatchers,
     override val isDebugContentAllowed: Boolean,
+    private val activeOwnerProvider: ActiveOwnerProvider? = null,
 ) : QuestionRepository {
 
     private val onlyVerifiedPublished: Boolean
         get() = !isDebugContentAllowed
+
+    private fun ownerIdFlow(): Flow<String> =
+        activeOwnerProvider?.activeOwnerId ?: flowOf(OwnerScope.GUEST_OWNER_ID)
+
+    private suspend fun currentOwnerId(): String =
+        activeOwnerProvider?.ensureInitialized() ?: OwnerScope.GUEST_OWNER_ID
 
     override fun observeAvailableQuestionCount(): Flow<Int> = flow {
         seedImporter.ensureSeeded()
@@ -64,15 +77,18 @@ class RoomQuestionRepository(
         val filterBySubject = subjectIds.isNotEmpty()
         val safeSubjectIds = if (filterBySubject) subjectIds.toList() else DUMMY_SUBJECT_LIST
         emitAll(
-            questionDao.observeMatchingQuestionCount(
-                onlyVerifiedPublished = onlyVerifiedPublished,
-                filterBySubject = filterBySubject,
-                subjectIds = safeSubjectIds,
-                topicId = topicId,
-                difficulty = difficulty,
-                examId = examId,
-                attemptMode = attemptFilter.name,
-            ),
+            ownerIdFlow().flatMapLatest { ownerId ->
+                questionDao.observeMatchingQuestionCount(
+                    onlyVerifiedPublished = onlyVerifiedPublished,
+                    filterBySubject = filterBySubject,
+                    subjectIds = safeSubjectIds,
+                    topicId = topicId,
+                    difficulty = difficulty,
+                    examId = examId,
+                    attemptMode = attemptFilter.name,
+                    ownerId = ownerId,
+                )
+            },
         )
     }.flowOn(dispatchers.io)
 
@@ -84,6 +100,7 @@ class RoomQuestionRepository(
         attemptFilter: AttemptFilter,
     ): List<String> = withContext(dispatchers.io) {
         seedImporter.ensureSeeded()
+        val ownerId = currentOwnerId()
         val filterBySubject = subjectIds.isNotEmpty()
         val safeSubjectIds = if (filterBySubject) subjectIds.toList() else DUMMY_SUBJECT_LIST
         questionDao.getMatchingQuestionIds(
@@ -94,6 +111,7 @@ class RoomQuestionRepository(
             difficulty = difficulty,
             examId = examId,
             attemptMode = attemptFilter.name,
+            ownerId = ownerId,
         )
     }
 

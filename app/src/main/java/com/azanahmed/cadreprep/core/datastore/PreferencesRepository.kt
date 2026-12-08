@@ -21,4 +21,8 @@ interface PreferencesRepository {
     suspend fun updateDailyQuestionTarget(target: Int)
 
     suspend fun updateThemeMode(themeMode: ThemeMode)
+
+    suspend fun updateWifiOnlyDownloads(wifiOnly: Boolean)
+
+    suspend fun updateCloudSyncEnabled(enabled: Boolean)
 }

@@ -20,4 +20,9 @@
     <string name="mistakes_screen_title">Mistakes &amp; Revision</string>
     <string name="daily_challenge_title">Daily Challenge</string>
     <string name="daily_challenge_unavailable_notice">Daily Challenge requires at least 10 eligible non-expired questions.</string>
+    <string name="account_settings_title">Account &amp; Cloud Sync</string>
+    <string name="content_packs_title">Offline Content Packs</string>
+    <string name="sync_guest_mode_title">Local Guest Mode</string>
+    <string name="sync_guest_mode_summary">Your practice, mock exams, bookmarks, and analytics work 100% offline. Optional Google Sign-In lets you sync verified progress across devices.</string>
+    <string name="content_packs_empty_notice">No verified public content packs are published yet. New packs will appear here once editorial verification completes.</string>
 </resources>

@@ -20,6 +20,8 @@ import androidx.compose.material.icons.automirrored.outlined.Assignment
 import androidx.compose.material.icons.outlined.Analytics
 import androidx.compose.material.icons.outlined.AutoStories
 import androidx.compose.material.icons.outlined.CalendarToday
+import androidx.compose.material.icons.outlined.CloudDone
+import androidx.compose.material.icons.outlined.DownloadForOffline
 import androidx.compose.material.icons.outlined.LocalFireDepartment
 import androidx.compose.material.icons.outlined.PlayArrow
 import androidx.compose.material.icons.outlined.Replay
@@ -56,6 +58,7 @@ import com.azanahmed.cadreprep.core.designsystem.component.SecondaryActionButton
 import com.azanahmed.cadreprep.core.designsystem.component.SectionHeader
 import com.azanahmed.cadreprep.core.designsystem.theme.CadrePrepThemeTokens
 import com.azanahmed.cadreprep.core.model.DailyChallengeStatus
+import com.azanahmed.cadreprep.core.model.OverallSyncStatus
 import com.azanahmed.cadreprep.core.model.PracticeMode
 import com.azanahmed.cadreprep.feature.analytics.domain.RecommendationType
 import com.azanahmed.cadreprep.feature.mockexam.domain.MockAttemptStatus
@@ -83,6 +86,8 @@ fun HomeScreen(
     onOpenAnalytics: () -> Unit = {},
     onOpenPracticeSetup: (mode: PracticeMode, subjectId: String?, topicId: String?) -> Unit = { _, _, _ -> },
     onOpenPracticeResult: (String) -> Unit = {},
+    onOpenAccount: () -> Unit = {},
+    onOpenContentPacks: () -> Unit = {},
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
 
@@ -124,10 +129,22 @@ fun HomeScreen(
                     contentPadding = PaddingValues(16.dp),
                     verticalArrangement = Arrangement.spacedBy(16.dp),
                 ) {
-                    // 1 & 2. Greeting header + CadrePrep brand identity
+                    // 1 & 2. Greeting header + CadrePrep workspace & sync status
                     item {
+                        val profile = uiState.accountProfile
+                        val sync = uiState.syncStatus
+                        val syncHint = when {
+                            profile.isGuest -> "Guest preparation workspace • Offline ready"
+                            sync.overallStatus == OverallSyncStatus.UP_TO_DATE -> "Cloud synced • Offline ready"
+                            sync.overallStatus == OverallSyncStatus.SYNCING -> "Syncing progress..."
+                            sync.pendingOpsCount > 0 -> "${sync.pendingOpsCount} update(s) queued offline"
+                            else -> "Google account connected"
+                        }
                         Card(
-                            modifier = Modifier.fillMaxWidth(),
+                            onClick = onOpenAccount,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .testTag("home_workspace_card"),
                             shape = MaterialTheme.shapes.large,
                             colors = CardDefaults.cardColors(
                                 containerColor = MaterialTheme.colorScheme.primary,
@@ -148,17 +165,48 @@ fun HomeScreen(
                                         .size(52.dp)
                                         .clip(MaterialTheme.shapes.medium),
                                 )
-                                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                Column(
+                                    modifier = Modifier.weight(1f),
+                                    verticalArrangement = Arrangement.spacedBy(4.dp),
+                                ) {
                                     Text(
-                                        text = "Assalam-o-Alaikum, Candidate",
+                                        text = if (profile.isGuest) {
+                                            "Assalam-o-Alaikum, Candidate"
+                                        } else {
+                                            "Assalam-o-Alaikum, ${profile.displayLabel}"
+                                        },
                                         style = MaterialTheme.typography.titleLarge,
                                         color = MaterialTheme.colorScheme.onPrimary,
                                     )
                                     Text(
-                                        text = "Guest preparation workspace • Offline MCQ Practice active",
+                                        text = syncHint,
                                         style = MaterialTheme.typography.bodySmall,
                                         color = MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.85f),
                                     )
+                                }
+                                Surface(
+                                    onClick = onOpenAccount,
+                                    modifier = Modifier.testTag("home_account_chip"),
+                                    shape = MaterialTheme.shapes.small,
+                                    color = MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.16f),
+                                ) {
+                                    Row(
+                                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                                        horizontalArrangement = Arrangement.spacedBy(4.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Outlined.CloudDone,
+                                            contentDescription = stringResource(R.string.account_settings_title),
+                                            tint = MaterialTheme.colorScheme.onPrimary,
+                                            modifier = Modifier.size(16.dp),
+                                        )
+                                        Text(
+                                            text = if (profile.isGuest) "Guest" else "Synced",
+                                            style = MaterialTheme.typography.labelMedium,
+                                            color = MaterialTheme.colorScheme.onPrimary,
+                                        )
+                                    }
                                 }
                             }
                         }
@@ -363,6 +411,17 @@ fun HomeScreen(
                                     onClick = onOpenExamsDirectory,
                                     modifier = Modifier.fillMaxWidth(),
                                     testTag = "home_open_directory_button",
+                                )
+                                SecondaryActionButton(
+                                    text = if (uiState.installedPacksCount > 0) {
+                                        "Offline Content Packs (${uiState.installedPacksCount} installed)"
+                                    } else {
+                                        "Browse Free Offline Content Packs"
+                                    },
+                                    leadingIcon = Icons.Outlined.DownloadForOffline,
+                                    onClick = onOpenContentPacks,
+                                    modifier = Modifier.fillMaxWidth(),
+                                    testTag = "home_open_packs_button",
                                 )
                             }
                         }

@@ -34,7 +34,10 @@ import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.toRoute
 import com.azanahmed.cadreprep.core.di.AppContainer
+import com.azanahmed.cadreprep.core.model.OwnerScope
 import com.azanahmed.cadreprep.core.model.PracticeMode
+import com.azanahmed.cadreprep.feature.account.presentation.AccountViewModel
+import com.azanahmed.cadreprep.feature.account.ui.AccountScreen
 import com.azanahmed.cadreprep.feature.analytics.presentation.AnalyticsOverviewViewModel
 import com.azanahmed.cadreprep.feature.analytics.presentation.SubjectAnalyticsViewModel
 import com.azanahmed.cadreprep.feature.analytics.ui.AnalyticsOverviewScreen
@@ -63,6 +66,8 @@ import com.azanahmed.cadreprep.feature.mockexam.ui.MockReviewScreen
 import com.azanahmed.cadreprep.feature.mockexam.ui.MockRunnerScreen
 import com.azanahmed.cadreprep.feature.onboarding.OnboardingScreen
 import com.azanahmed.cadreprep.feature.onboarding.OnboardingViewModel
+import com.azanahmed.cadreprep.feature.packs.presentation.ContentPacksViewModel
+import com.azanahmed.cadreprep.feature.packs.ui.ContentPacksScreen
 import com.azanahmed.cadreprep.feature.practice.BookmarksScreen
 import com.azanahmed.cadreprep.feature.practice.BookmarksViewModel
 import com.azanahmed.cadreprep.feature.practice.PracticeHistoryScreen
@@ -87,6 +92,7 @@ fun CadrePrepAppShell(
     appContainer: AppContainer,
     onboardingCompleted: Boolean,
     modifier: Modifier = Modifier,
+    activeOwnerId: String = OwnerScope.GUEST_OWNER_ID,
     navController: NavHostController = rememberNavController(),
 ) {
     val navBackStackEntry by navController.currentBackStackEntryAsState()
@@ -238,6 +244,9 @@ private fun CadrePrepNavHost(
                     mockAttemptRepository = appContainer.mockAttemptRepository,
                     analyticsRepository = appContainer.analyticsRepository,
                     dailyChallengeRepository = appContainer.dailyChallengeRepository,
+                    accountRepository = appContainer.accountRepository,
+                    syncRepository = appContainer.syncRepository,
+                    contentPackRepository = appContainer.contentPackRepository,
                     autoSubmitExpiredAttemptUseCase = appContainer.autoSubmitExpiredAttemptUseCase,
                     restoreActiveMockAttemptUseCase = appContainer.restoreActiveMockAttemptUseCase,
                     isDebugContentAllowed = appContainer.isDebugContentAllowed,
@@ -282,6 +291,8 @@ private fun CadrePrepNavHost(
                 onOpenPracticeResult = { sessionId ->
                     navController.navigate(PracticeResultRoute(sessionId))
                 },
+                onOpenAccount = { navController.navigate(AccountRoute) },
+                onOpenContentPacks = { navController.navigate(ContentPacksRoute) },
             )
         }
 
@@ -764,9 +775,45 @@ private fun CadrePrepNavHost(
                 factory = SettingsViewModel.provideFactory(
                     directoryRepository = appContainer.directoryRepository,
                     preferencesRepository = appContainer.preferencesRepository,
+                    accountRepository = appContainer.accountRepository,
+                    syncRepository = appContainer.syncRepository,
+                    contentPackRepository = appContainer.contentPackRepository,
                 ),
             )
             SettingsScreen(
+                viewModel = viewModel,
+                onNavigateBack = { navController.popBackStack() },
+                onOpenAccount = { navController.navigate(AccountRoute) },
+                onOpenContentPacks = { navController.navigate(ContentPacksRoute) },
+            )
+        }
+
+        composable<AccountRoute> {
+            val viewModel: AccountViewModel = viewModel(
+                factory = AccountViewModel.provideFactory(
+                    accountRepository = appContainer.accountRepository,
+                    syncRepository = appContainer.syncRepository,
+                    syncOrchestrator = appContainer.syncOrchestrator,
+                    preferencesRepository = appContainer.preferencesRepository,
+                    firebaseEnvironment = appContainer.firebaseEnvironment,
+                ),
+            )
+            AccountScreen(
+                viewModel = viewModel,
+                onNavigateBack = { navController.popBackStack() },
+                onOpenContentPacks = { navController.navigate(ContentPacksRoute) },
+            )
+        }
+
+        composable<ContentPacksRoute> {
+            val viewModel: ContentPacksViewModel = viewModel(
+                factory = ContentPacksViewModel.provideFactory(
+                    contentPackRepository = appContainer.contentPackRepository,
+                    preferencesRepository = appContainer.preferencesRepository,
+                    connectivityMonitor = appContainer.connectivityMonitor,
+                ),
+            )
+            ContentPacksScreen(
                 viewModel = viewModel,
                 onNavigateBack = { navController.popBackStack() },
             )

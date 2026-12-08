@@ -11,6 +11,7 @@ import com.azanahmed.cadreprep.core.database.entity.PracticeSessionEntity
 import com.azanahmed.cadreprep.core.database.entity.PracticeSessionQuestionEntity
 import com.azanahmed.cadreprep.core.database.entity.PracticeSessionSubjectFilterEntity
 import com.azanahmed.cadreprep.core.database.entity.PracticeSessionWithRelations
+import com.azanahmed.cadreprep.core.model.OwnerScope
 import com.azanahmed.cadreprep.core.model.PracticeSessionStatus
 import kotlinx.coroutines.flow.Flow
 
@@ -21,22 +22,25 @@ interface PracticeDao {
     @Query(
         """
         SELECT * FROM practice_sessions
-        WHERE status = 'IN_PROGRESS'
+        WHERE owner_id = :ownerId AND status = 'IN_PROGRESS'
         ORDER BY last_active_at_epoch_ms DESC
         LIMIT 1
         """,
     )
-    fun observeLatestInProgressSession(): Flow<PracticeSessionWithRelations?>
+    fun observeLatestInProgressSession(ownerId: String = OwnerScope.GUEST_OWNER_ID): Flow<PracticeSessionWithRelations?>
 
     @Query(
         """
         SELECT * FROM practice_sessions
-        WHERE status = 'COMPLETED'
+        WHERE owner_id = :ownerId AND status = 'COMPLETED'
         ORDER BY completed_at_epoch_ms DESC
         LIMIT :limit
         """,
     )
-    fun observeCompletedSessions(limit: Int = 100): Flow<List<PracticeSessionEntity>>
+    fun observeCompletedSessions(
+        ownerId: String = OwnerScope.GUEST_OWNER_ID,
+        limit: Int = 100,
+    ): Flow<List<PracticeSessionEntity>>
 
     @Transaction
     @Query("SELECT * FROM practice_sessions WHERE session_id = :sessionId")
@@ -46,13 +50,32 @@ interface PracticeDao {
     @Query("SELECT * FROM practice_sessions WHERE session_id = :sessionId")
     suspend fun getSessionWithRelations(sessionId: String): PracticeSessionWithRelations?
 
+    @Query("SELECT * FROM practice_sessions WHERE owner_id = :ownerId ORDER BY started_at_epoch_ms ASC")
+    suspend fun getAllSessionsForOwner(ownerId: String): List<PracticeSessionEntity>
+
     @Query(
         """
-        SELECT COUNT(DISTINCT question_id) FROM practice_answers
-        WHERE answered_at_epoch_ms >= :startOfDayEpochMs
+        SELECT EXISTS(
+            SELECT 1 FROM practice_session_questions psq
+            INNER JOIN questions q ON q.question_id = psq.question_id
+            WHERE psq.session_id = :sessionId
+              AND (q.verification_status != 'VERIFIED' OR q.publication_status != 'PUBLISHED')
+        )
         """,
     )
-    fun observeDistinctAnsweredTodayCount(startOfDayEpochMs: Long): Flow<Int>
+    suspend fun sessionContainsNonProductionQuestions(sessionId: String): Boolean
+
+    @Query(
+        """
+        SELECT COUNT(DISTINCT pa.question_id) FROM practice_answers pa
+        INNER JOIN practice_sessions ps ON ps.session_id = pa.session_id
+        WHERE ps.owner_id = :ownerId AND pa.answered_at_epoch_ms >= :startOfDayEpochMs
+        """,
+    )
+    fun observeDistinctAnsweredTodayCount(
+        startOfDayEpochMs: Long,
+        ownerId: String = OwnerScope.GUEST_OWNER_ID,
+    ): Flow<Int>
 
     @Insert(onConflict = OnConflictStrategy.IGNORE)
     suspend fun insertSession(session: PracticeSessionEntity): Long

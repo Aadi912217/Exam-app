@@ -10,6 +10,7 @@ import androidx.room.Relation
 import com.azanahmed.cadreprep.core.model.AttemptFilter
 import com.azanahmed.cadreprep.core.model.DifficultyFilter
 import com.azanahmed.cadreprep.core.model.FeedbackMode
+import com.azanahmed.cadreprep.core.model.OwnerScope
 import com.azanahmed.cadreprep.core.model.PracticeMode
 import com.azanahmed.cadreprep.core.model.PracticeSessionStatus
 
@@ -18,6 +19,8 @@ import com.azanahmed.cadreprep.core.model.PracticeSessionStatus
     indices = [
         Index(value = ["status", "last_active_at_epoch_ms"]),
         Index(value = ["completed_at_epoch_ms"]),
+        Index(name = "idx_ps_owner_status_active", value = ["owner_id", "status", "last_active_at_epoch_ms"]),
+        Index(name = "idx_ps_owner_completed", value = ["owner_id", "completed_at_epoch_ms"]),
     ],
 )
 data class PracticeSessionEntity(
@@ -60,6 +63,10 @@ data class PracticeSessionEntity(
     val lastActiveAtEpochMs: Long,
     @ColumnInfo(name = "challenge_date_key")
     val challengeDateKey: String? = null,
+    @ColumnInfo(name = "owner_id", defaultValue = "'guest_local'")
+    val ownerId: String = OwnerScope.GUEST_OWNER_ID,
+    @ColumnInfo(name = "updated_at_epoch_ms", defaultValue = "0")
+    val updatedAtEpochMs: Long = lastActiveAtEpochMs,
 )
 
 @Entity(

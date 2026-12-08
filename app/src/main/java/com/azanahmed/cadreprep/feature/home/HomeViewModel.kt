@@ -6,10 +6,14 @@ import androidx.lifecycle.viewModelScope
 import com.azanahmed.cadreprep.core.data.DirectoryRepository
 import com.azanahmed.cadreprep.core.database.repository.PracticeRepository
 import com.azanahmed.cadreprep.core.datastore.PreferencesRepository
+import com.azanahmed.cadreprep.core.model.AccountProfile
 import com.azanahmed.cadreprep.core.model.ExaminationAuthority
 import com.azanahmed.cadreprep.core.model.PracticeSession
 import com.azanahmed.cadreprep.core.model.Subject
+import com.azanahmed.cadreprep.core.model.SyncStatusSummary
 import com.azanahmed.cadreprep.core.model.UserPreferences
+import com.azanahmed.cadreprep.core.sync.SyncRepository
+import com.azanahmed.cadreprep.feature.account.data.AccountRepository
 import com.azanahmed.cadreprep.feature.analytics.data.AnalyticsRepository
 import com.azanahmed.cadreprep.feature.analytics.domain.HomeProgressSummary
 import com.azanahmed.cadreprep.feature.analytics.domain.RecommendedPractice
@@ -20,6 +24,7 @@ import com.azanahmed.cadreprep.feature.mockexam.domain.AutoSubmitExpiredAttemptU
 import com.azanahmed.cadreprep.feature.mockexam.domain.MockAttemptRepository
 import com.azanahmed.cadreprep.feature.mockexam.domain.MockExamAttempt
 import com.azanahmed.cadreprep.feature.mockexam.domain.RestoreActiveMockAttemptUseCase
+import com.azanahmed.cadreprep.feature.packs.data.ContentPackRepository
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
@@ -33,6 +38,9 @@ class HomeViewModel(
     mockAttemptRepository: MockAttemptRepository,
     analyticsRepository: AnalyticsRepository,
     dailyChallengeRepository: DailyChallengeRepository,
+    accountRepository: AccountRepository,
+    syncRepository: SyncRepository,
+    contentPackRepository: ContentPackRepository,
     private val autoSubmitExpiredAttemptUseCase: AutoSubmitExpiredAttemptUseCase,
     private val restoreActiveMockAttemptUseCase: RestoreActiveMockAttemptUseCase,
     isDebugContentAllowed: Boolean,
@@ -88,11 +96,24 @@ class HomeViewModel(
         )
     }
 
+    private val phase5Feed = combine(
+        accountRepository.observeActiveAccountProfile(),
+        syncRepository.observeActiveSyncStatus(),
+        contentPackRepository.observePacks(),
+    ) { profile, syncStatus, packs ->
+        Phase5HomeFeed(
+            profile = profile,
+            syncStatus = syncStatus,
+            installedPacksCount = packs.count { it.isInstalled },
+        )
+    }
+
     val uiState: StateFlow<HomeUiState> = combine(
         coreFeed,
         sessionFeed,
         phase4Feed,
-    ) { core, sessions, phase4 ->
+        phase5Feed,
+    ) { core, sessions, phase4, phase5 ->
         val validActiveMock = restoreActiveMockAttemptUseCase.checkAndSweepIfExpired(sessions.activeMock)
         val selected = core.authorities.filter { it.id in core.prefs.selectedExamIds }
 
@@ -112,6 +133,9 @@ class HomeViewModel(
             streak = phase4.streak,
             progressSummary = phase4.progressSummary,
             recommendedPractice = phase4.recommendation,
+            accountProfile = phase5.profile,
+            syncStatus = phase5.syncStatus,
+            installedPacksCount = phase5.installedPacksCount,
             isDebugContentAllowed = isDebugContentAllowed,
         )
     }.stateIn(
@@ -142,6 +166,12 @@ class HomeViewModel(
         val recommendation: RecommendedPractice?,
     )
 
+    private data class Phase5HomeFeed(
+        val profile: AccountProfile,
+        val syncStatus: SyncStatusSummary,
+        val installedPacksCount: Int,
+    )
+
     companion object {
         fun provideFactory(
             directoryRepository: DirectoryRepository,
@@ -150,6 +180,9 @@ class HomeViewModel(
             mockAttemptRepository: MockAttemptRepository,
             analyticsRepository: AnalyticsRepository,
             dailyChallengeRepository: DailyChallengeRepository,
+            accountRepository: AccountRepository,
+            syncRepository: SyncRepository,
+            contentPackRepository: ContentPackRepository,
             autoSubmitExpiredAttemptUseCase: AutoSubmitExpiredAttemptUseCase,
             restoreActiveMockAttemptUseCase: RestoreActiveMockAttemptUseCase,
             isDebugContentAllowed: Boolean,
@@ -163,6 +196,9 @@ class HomeViewModel(
                     mockAttemptRepository = mockAttemptRepository,
                     analyticsRepository = analyticsRepository,
                     dailyChallengeRepository = dailyChallengeRepository,
+                    accountRepository = accountRepository,
+                    syncRepository = syncRepository,
+                    contentPackRepository = contentPackRepository,
                     autoSubmitExpiredAttemptUseCase = autoSubmitExpiredAttemptUseCase,
                     restoreActiveMockAttemptUseCase = restoreActiveMockAttemptUseCase,
                     isDebugContentAllowed = isDebugContentAllowed,

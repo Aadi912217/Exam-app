@@ -1,8 +1,10 @@
 package com.azanahmed.cadreprep.feature.home
 
+import com.azanahmed.cadreprep.core.model.AccountProfile
 import com.azanahmed.cadreprep.core.model.DailyStudyGoal
 import com.azanahmed.cadreprep.core.model.ExaminationAuthority
 import com.azanahmed.cadreprep.core.model.PracticeSession
+import com.azanahmed.cadreprep.core.model.SyncStatusSummary
 import com.azanahmed.cadreprep.feature.analytics.domain.HomeProgressSummary
 import com.azanahmed.cadreprep.feature.analytics.domain.RecommendedPractice
 import com.azanahmed.cadreprep.feature.dailychallenge.domain.DailyChallengeSummary
@@ -25,5 +27,8 @@ data class HomeUiState(
     val streak: StreakSummary = StreakSummary(),
     val progressSummary: HomeProgressSummary = HomeProgressSummary(),
     val recommendedPractice: RecommendedPractice? = null,
+    val accountProfile: AccountProfile = AccountProfile(),
+    val syncStatus: SyncStatusSummary = SyncStatusSummary(),
+    val installedPacksCount: Int = 0,
     val isDebugContentAllowed: Boolean = false,
 )

@@ -12,6 +12,7 @@ enum class QuestionReportReason(val label: String) {
 enum class ReportLocalStatus {
     QUEUED_LOCAL,
     PENDING_SYNC,
+    SYNCED,
 }
 
 data class BookmarkEntry(

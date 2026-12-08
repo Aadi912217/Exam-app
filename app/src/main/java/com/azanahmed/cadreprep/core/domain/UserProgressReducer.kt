@@ -3,6 +3,7 @@ package com.azanahmed.cadreprep.core.domain
 import com.azanahmed.cadreprep.core.database.entity.QuestionAttemptEventEntity
 import com.azanahmed.cadreprep.core.database.entity.UserProgressEntity
 import com.azanahmed.cadreprep.core.model.AttemptSourceType
+import com.azanahmed.cadreprep.core.model.OwnerScope
 import com.azanahmed.cadreprep.core.model.Phase4Constants
 
 /**
@@ -15,11 +16,17 @@ object UserProgressReducer {
         sourceType: AttemptSourceType,
         sourceId: String,
         questionId: String,
-    ): String = "${sourceType.name}:$sourceId:$questionId"
+        ownerId: String = OwnerScope.GUEST_OWNER_ID,
+    ): String = if (OwnerScope.isGuest(ownerId)) {
+        "${sourceType.name}:$sourceId:$questionId"
+    } else {
+        "$ownerId:${sourceType.name}:$sourceId:$questionId"
+    }
 
     fun reduce(
         questionId: String,
         events: List<QuestionAttemptEventEntity>,
+        ownerId: String = events.firstOrNull()?.ownerId ?: OwnerScope.GUEST_OWNER_ID,
     ): UserProgressEntity? {
         if (events.isEmpty()) return null
 
@@ -66,6 +73,7 @@ object UserProgressReducer {
         val avgDurationMs = totalDurationMs / totalAttempts
 
         return UserProgressEntity(
+            ownerId = ownerId,
             questionId = questionId,
             subjectId = latest.subjectId,
             topicId = latest.topicId,

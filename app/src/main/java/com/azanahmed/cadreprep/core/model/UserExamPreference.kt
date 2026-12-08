@@ -12,4 +12,6 @@ data class UserPreferences(
     val selectedExamIds: Set<String> = emptySet(),
     val dailyQuestionTarget: Int = DailyStudyGoal.DEFAULT_TARGET,
     val themeMode: ThemeMode = ThemeMode.SYSTEM,
+    val wifiOnlyDownloads: Boolean = true,
+    val cloudSyncEnabled: Boolean = true,
 )
