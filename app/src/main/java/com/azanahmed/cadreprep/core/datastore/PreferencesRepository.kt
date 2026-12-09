@@ -25,4 +25,11 @@ interface PreferencesRepository {
     suspend fun updateWifiOnlyDownloads(wifiOnly: Boolean)
 
     suspend fun updateCloudSyncEnabled(enabled: Boolean)
+
+    suspend fun updateAiTutorEnabled(enabled: Boolean)
+
+    suspend fun acceptAiDataConsent(
+        version: Int,
+        acceptedAtEpochMs: Long,
+    )
 }

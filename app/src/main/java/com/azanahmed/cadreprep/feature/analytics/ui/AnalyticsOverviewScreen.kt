@@ -14,7 +14,9 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.MenuBook
 import androidx.compose.material.icons.outlined.Analytics
+import androidx.compose.material.icons.outlined.AutoAwesome
 import androidx.compose.material.icons.outlined.ChevronRight
 import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.PlayArrow
@@ -60,6 +62,9 @@ fun AnalyticsOverviewScreen(
     onStartPracticeSession: (String) -> Unit,
     onOpenPracticeHub: () -> Unit,
     modifier: Modifier = Modifier,
+    aiTutorEnabled: Boolean = true,
+    onOpenAiStudyPlan: () -> Unit = {},
+    onOpenAiStudyNotes: (subjectId: String, topicId: String) -> Unit = { _, _ -> },
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val overview = uiState.overview
@@ -133,6 +138,58 @@ fun AnalyticsOverviewScreen(
                         )
                     }
 
+                    if (aiTutorEnabled) {
+                        item {
+                            Card(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .testTag("analytics_ai_study_plan_card"),
+                                shape = MaterialTheme.shapes.large,
+                                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                                border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.55f)),
+                            ) {
+                                Column(
+                                    modifier = Modifier.padding(16.dp),
+                                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                                ) {
+                                    Row(
+                                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Outlined.AutoAwesome,
+                                            contentDescription = null,
+                                            tint = MaterialTheme.colorScheme.primary,
+                                        )
+                                        Text(
+                                            text = "AI Study Plan",
+                                            style = MaterialTheme.typography.titleMedium,
+                                            color = MaterialTheme.colorScheme.onSurface,
+                                        )
+                                    }
+                                    Text(
+                                        text = "Generate a personalized 3–7 day schedule from your weak topics and mistakes queue.",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    )
+                                    OutlinedButton(
+                                        onClick = onOpenAiStudyPlan,
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .testTag("analytics_ai_study_plan_button"),
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Outlined.AutoAwesome,
+                                            contentDescription = null,
+                                            modifier = Modifier.padding(end = 6.dp),
+                                        )
+                                        Text("Open AI Study Plan")
+                                    }
+                                }
+                            }
+                        }
+                    }
+
                     if (!overview.hasAnyActivity) {
                         item {
                             EmptyStateView(
@@ -178,11 +235,15 @@ fun AnalyticsOverviewScreen(
                                 WeakTopicCard(
                                     item = weakTopic,
                                     enabled = !uiState.isStartingRevision,
+                                    aiTutorEnabled = aiTutorEnabled,
                                     onRevise = {
                                         viewModel.startWeakTopicRevision(
                                             weakTopic = weakTopic,
                                             onSessionStarted = onStartPracticeSession,
                                         )
+                                    },
+                                    onOpenAiNotes = {
+                                        onOpenAiStudyNotes(weakTopic.subjectId, weakTopic.topicId)
                                     },
                                 )
                             }
@@ -403,7 +464,9 @@ private fun WeakTopicEmptyOrInsufficientCard(
 private fun WeakTopicCard(
     item: WeakTopicItem,
     enabled: Boolean,
+    aiTutorEnabled: Boolean,
     onRevise: () -> Unit,
+    onOpenAiNotes: () -> Unit,
 ) {
     Card(
         modifier = Modifier
@@ -475,6 +538,22 @@ private fun WeakTopicCard(
                 onClick = onRevise,
                 testTag = "analytics_revise_weak_topic_${item.topicId}",
             )
+
+            if (aiTutorEnabled) {
+                OutlinedButton(
+                    onClick = onOpenAiNotes,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("analytics_ai_notes_${item.topicId}"),
+                ) {
+                    Icon(
+                        imageVector = Icons.AutoMirrored.Outlined.MenuBook,
+                        contentDescription = null,
+                        modifier = Modifier.padding(end = 6.dp),
+                    )
+                    Text("Generate AI Study Notes")
+                }
+            }
         }
     }
 }

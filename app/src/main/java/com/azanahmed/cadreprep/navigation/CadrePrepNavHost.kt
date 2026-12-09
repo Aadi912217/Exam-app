@@ -33,11 +33,23 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.toRoute
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.azanahmed.cadreprep.core.di.AppContainer
 import com.azanahmed.cadreprep.core.model.OwnerScope
 import com.azanahmed.cadreprep.core.model.PracticeMode
+import com.azanahmed.cadreprep.core.model.UserPreferences
 import com.azanahmed.cadreprep.feature.account.presentation.AccountViewModel
 import com.azanahmed.cadreprep.feature.account.ui.AccountScreen
+import com.azanahmed.cadreprep.feature.ai.domain.AiQuestionContext
+import com.azanahmed.cadreprep.feature.ai.domain.StudyPlanActionType
+import com.azanahmed.cadreprep.feature.ai.presentation.AiQuestionTutorViewModel
+import com.azanahmed.cadreprep.feature.ai.presentation.AiStudyMaterialViewModel
+import com.azanahmed.cadreprep.feature.ai.presentation.AiStudyPlanViewModel
+import com.azanahmed.cadreprep.feature.ai.presentation.AiTutorHubViewModel
+import com.azanahmed.cadreprep.feature.ai.ui.AiStudyMaterialScreen
+import com.azanahmed.cadreprep.feature.ai.ui.AiStudyPlanScreen
+import com.azanahmed.cadreprep.feature.ai.ui.AiTutorBottomSheet
+import com.azanahmed.cadreprep.feature.ai.ui.AiTutorHubScreen
 import com.azanahmed.cadreprep.feature.analytics.presentation.AnalyticsOverviewViewModel
 import com.azanahmed.cadreprep.feature.analytics.presentation.SubjectAnalyticsViewModel
 import com.azanahmed.cadreprep.feature.analytics.ui.AnalyticsOverviewScreen
@@ -97,6 +109,9 @@ fun CadrePrepAppShell(
 ) {
     val navBackStackEntry by navController.currentBackStackEntryAsState()
     val currentDestination = navBackStackEntry?.destination
+    val userPreferences by appContainer.preferencesRepository.userPreferences
+        .collectAsStateWithLifecycle(initialValue = UserPreferences())
+    val aiTutorEnabled = userPreferences.aiTutorEnabled
 
     val isTopLevelDestination = TopLevelDestination.entries.any { topLevel ->
         currentDestination?.hierarchy?.any { it.hasRoute(topLevel.route::class) } == true
@@ -198,6 +213,7 @@ fun CadrePrepAppShell(
                         navController = navController,
                         startDestination = startRoute,
                         appContainer = appContainer,
+                        aiTutorEnabled = aiTutorEnabled,
                         onNavigateToTopLevel = navigateToTopLevel,
                     )
                 }
@@ -211,8 +227,17 @@ private fun CadrePrepNavHost(
     navController: NavHostController,
     startDestination: CadrePrepRoute,
     appContainer: AppContainer,
+    aiTutorEnabled: Boolean,
     onNavigateToTopLevel: (TopLevelDestination) -> Unit,
 ) {
+    val aiQuestionTutorViewModel: AiQuestionTutorViewModel = viewModel(
+        factory = AiQuestionTutorViewModel.provideFactory(
+            explainQuestionWithAiUseCase = appContainer.explainQuestionWithAiUseCase,
+            aiTutorRepository = appContainer.aiTutorRepository,
+            questionRepository = appContainer.questionRepository,
+        ),
+    )
+
     NavHost(
         navController = navController,
         startDestination = startDestination,
@@ -293,6 +318,8 @@ private fun CadrePrepNavHost(
                 },
                 onOpenAccount = { navController.navigate(AccountRoute) },
                 onOpenContentPacks = { navController.navigate(ContentPacksRoute) },
+                aiTutorEnabled = aiTutorEnabled,
+                onOpenAiHub = { navController.navigate(AiHubRoute) },
             )
         }
 
@@ -431,6 +458,12 @@ private fun CadrePrepNavHost(
                     }
                 },
                 onExitForLater = { navController.popBackStack() },
+                aiTutorEnabled = aiTutorEnabled,
+                onAskAiTutor = { question, selectedOptionId ->
+                    aiQuestionTutorViewModel.openForQuestion(
+                        AiQuestionContext.fromQuestion(question, selectedOptionId),
+                    )
+                },
             )
         }
 
@@ -457,6 +490,12 @@ private fun CadrePrepNavHost(
                             launchSingleTop = true
                         }
                     }
+                },
+                aiTutorEnabled = aiTutorEnabled,
+                onAskAiTutor = { question, selectedOptionId ->
+                    aiQuestionTutorViewModel.openForQuestion(
+                        AiQuestionContext.fromQuestion(question, selectedOptionId),
+                    )
                 },
             )
         }
@@ -653,6 +692,12 @@ private fun CadrePrepNavHost(
             MockReviewScreen(
                 viewModel = viewModel,
                 onNavigateBack = { navController.popBackStack() },
+                aiTutorEnabled = aiTutorEnabled,
+                onAskAiTutor = { question, selectedOptionId ->
+                    aiQuestionTutorViewModel.openForQuestion(
+                        AiQuestionContext.fromQuestion(question, selectedOptionId),
+                    )
+                },
             )
         }
 
@@ -694,6 +739,11 @@ private fun CadrePrepNavHost(
                     navController.navigate(PracticeRunnerRoute(sessionId))
                 },
                 onOpenPracticeHub = { onNavigateToTopLevel(TopLevelDestination.PRACTICE) },
+                aiTutorEnabled = aiTutorEnabled,
+                onOpenAiStudyPlan = { navController.navigate(AiStudyPlanRoute()) },
+                onOpenAiStudyNotes = { subjectId, topicId ->
+                    navController.navigate(AiStudyMaterialRoute(subjectId = subjectId, topicId = topicId))
+                },
             )
         }
 
@@ -725,6 +775,10 @@ private fun CadrePrepNavHost(
                         ),
                     )
                 },
+                aiTutorEnabled = aiTutorEnabled,
+                onOpenAiStudyNotes = { subjectId, topicId ->
+                    navController.navigate(AiStudyMaterialRoute(subjectId = subjectId, topicId = topicId))
+                },
             )
         }
 
@@ -747,6 +801,10 @@ private fun CadrePrepNavHost(
                 onOpenBookmarks = { navController.navigate(BookmarksRoute) },
                 onSessionStarted = { sessionId ->
                     navController.navigate(PracticeRunnerRoute(sessionId))
+                },
+                aiTutorEnabled = aiTutorEnabled,
+                onAskAiTutor = { questionId ->
+                    aiQuestionTutorViewModel.openForQuestionId(questionId)
                 },
             )
         }
@@ -778,6 +836,8 @@ private fun CadrePrepNavHost(
                     accountRepository = appContainer.accountRepository,
                     syncRepository = appContainer.syncRepository,
                     contentPackRepository = appContainer.contentPackRepository,
+                    manageSavedAiArtifactsUseCase = appContainer.manageSavedAiArtifactsUseCase,
+                    clock = appContainer.clock,
                 ),
             )
             SettingsScreen(
@@ -818,5 +878,115 @@ private fun CadrePrepNavHost(
                 onNavigateBack = { navController.popBackStack() },
             )
         }
+
+        composable<AiHubRoute> {
+            val viewModel: AiTutorHubViewModel = viewModel(
+                factory = AiTutorHubViewModel.provideFactory(
+                    preferencesRepository = appContainer.preferencesRepository,
+                    analyticsRepository = appContainer.analyticsRepository,
+                    manageSavedAiArtifactsUseCase = appContainer.manageSavedAiArtifactsUseCase,
+                ),
+            )
+            AiTutorHubScreen(
+                viewModel = viewModel,
+                onNavigateBack = { navController.popBackStack() },
+                onOpenStudyPlan = { focusSubjectId ->
+                    navController.navigate(AiStudyPlanRoute(focusSubjectId))
+                },
+                onOpenStudyMaterial = { subjectId, topicId ->
+                    navController.navigate(AiStudyMaterialRoute(subjectId = subjectId, topicId = topicId))
+                },
+                onOpenSettings = { navController.navigate(SettingsRoute) },
+            )
+        }
+
+        composable<AiStudyPlanRoute> { backStackEntry ->
+            val route: AiStudyPlanRoute = backStackEntry.toRoute()
+            val viewModel: AiStudyPlanViewModel = viewModel(
+                factory = AiStudyPlanViewModel.provideFactory(
+                    analyticsRepository = appContainer.analyticsRepository,
+                    directoryRepository = appContainer.directoryRepository,
+                    preferencesRepository = appContainer.preferencesRepository,
+                    aiTutorRepository = appContainer.aiTutorRepository,
+                    generateAiStudyPlanUseCase = appContainer.generateAiStudyPlanUseCase,
+                    manageSavedAiArtifactsUseCase = appContainer.manageSavedAiArtifactsUseCase,
+                    initialFocusSubjectId = route.focusSubjectId,
+                ),
+            )
+            AiStudyPlanScreen(
+                viewModel = viewModel,
+                onNavigateBack = { navController.popBackStack() },
+                onLaunchAction = { day ->
+                    when (day.actionType) {
+                        StudyPlanActionType.PRACTICE_TOPIC -> {
+                            navController.navigate(
+                                PracticeSetupRoute(
+                                    modeName = PracticeMode.TOPIC.name,
+                                    subjectId = day.subjectId,
+                                    topicId = day.topicId,
+                                ),
+                            )
+                        }
+                        StudyPlanActionType.REVISE_MISTAKES -> {
+                            navController.navigate(
+                                MistakesHubRoute(
+                                    subjectId = day.subjectId,
+                                    topicId = day.topicId,
+                                ),
+                            )
+                        }
+                        StudyPlanActionType.PRACTICE_SUBJECT -> {
+                            navController.navigate(
+                                PracticeSetupRoute(
+                                    modeName = PracticeMode.SUBJECT.name,
+                                    subjectId = day.subjectId,
+                                ),
+                            )
+                        }
+                        StudyPlanActionType.DAILY_CHALLENGE -> {
+                            navController.navigate(DailyChallengeRoute)
+                        }
+                        StudyPlanActionType.MOCK_BLUEPRINT -> {
+                            onNavigateToTopLevel(TopLevelDestination.MOCKS)
+                        }
+                    }
+                },
+                onOpenSettings = { navController.navigate(SettingsRoute) },
+            )
+        }
+
+        composable<AiStudyMaterialRoute> { backStackEntry ->
+            val route: AiStudyMaterialRoute = backStackEntry.toRoute()
+            val viewModel: AiStudyMaterialViewModel = viewModel(
+                factory = AiStudyMaterialViewModel.provideFactory(
+                    directoryRepository = appContainer.directoryRepository,
+                    preferencesRepository = appContainer.preferencesRepository,
+                    aiTutorRepository = appContainer.aiTutorRepository,
+                    generateAiStudyMaterialUseCase = appContainer.generateAiStudyMaterialUseCase,
+                    manageSavedAiArtifactsUseCase = appContainer.manageSavedAiArtifactsUseCase,
+                    initialSubjectId = route.subjectId,
+                    initialTopicId = route.topicId,
+                ),
+            )
+            AiStudyMaterialScreen(
+                viewModel = viewModel,
+                onNavigateBack = { navController.popBackStack() },
+                onPracticeTopic = { subjectId, topicId ->
+                    navController.navigate(
+                        PracticeSetupRoute(
+                            modeName = PracticeMode.TOPIC.name,
+                            subjectId = subjectId,
+                            topicId = topicId,
+                        ),
+                    )
+                },
+                onOpenSettings = { navController.navigate(SettingsRoute) },
+            )
+        }
     }
+
+    AiTutorBottomSheet(
+        viewModel = aiQuestionTutorViewModel,
+        onOpenSettings = { navController.navigate(SettingsRoute) },
+    )
 }

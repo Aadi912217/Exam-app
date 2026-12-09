@@ -1,6 +1,6 @@
 # Project Decisions Register & Consistency Baseline — CadrePrep
 
-**Document Status:** Phase 4 Active Decision Log (Updated with Room v2/v3, Mock Engine, Progress Pipeline, Analytics, Revision & PKT Daily Challenge Decisions)
+**Document Status:** Phase 6 Active Decision Log (Updated with Room v4/v5, Firebase Accounts & Sync, Offline Content Packs, and Firebase AI Logic Guardrails)
 
 This document consolidates every architectural, product, commercial, content, and compliance decision across all specifications (`docs/*.md`), explicitly separating confirmed facts from assumptions, recommendations, unresolved choices, and risks.
 
@@ -35,6 +35,9 @@ This document consolidates every architectural, product, commercial, content, an
 | **CD-23** | PKT Timezone Compatibility (`minSdk = 24`) | Daily Challenge date keys (`YYYY-MM-DD`) and consecutive streaks use `java.util.TimeZone.getTimeZone("Asia/Karachi")` via `KarachiTime` (avoiding `java.time.*` API 26 calls) to guarantee `minSdk = 24` compatibility without core library desugaring issues. | `KarachiTime.kt`, `RoomDailyChallengeRepository.kt`, `PHASE_4_IMPLEMENTATION_REPORT.md` |
 | **CD-24** | Single-Source Study Time Accounting | Because Daily Challenges execute via `practice_sessions` (`challenge_date_key != null`), `RoomAnalyticsRepository` computes total study time from `practice_sessions.accumulated_time_ms` + submitted `mock_exam_attempts.time_used_seconds`, preventing double-counting of Daily Challenge durations. | `RoomAnalyticsRepository.kt`, `AnalyticsAndWeakTopicsTest.kt` |
 | **CD-25** | Native Compose `Canvas` Analytics Charts | Daily attempt volume and accuracy trend charts (`AnalyticsCharts.kt`) are rendered directly with Jetpack Compose `Canvas` and Material 3 theme tokens rather than adding an external charting dependency, keeping APK footprint small and theme parity exact. | `AnalyticsCharts.kt`, `TECHNICAL_ARCHITECTURE.md` |
+| **CD-26** | Multi-Owner Room v4, Sync Outbox & Spark Packs | `CadrePrepDatabase` v4 (`MIGRATION_3_4`, `4.json`) scopes user tables by `owner_id` (`guest_local` vs `firebase:{uid}`), queues idempotent Firestore sync via `pending_sync_ops`, verifies HTTPS `.json.gz` Content Packs via SHA-256 on Spark Firebase Hosting `/packs/`, and uses Credential Manager Google Sign-In exclusively (`signInAnonymously()` prohibited). | `DatabaseMigrations.kt`, `GoogleAuthClient.kt`, `PHASE_5_IMPLEMENTATION_REPORT.md` |
+| **CD-27** | Keyless `Firebase.ai` & Primary/Fallback Routing | Phase 6 uses `Firebase.ai(app, GenerativeBackend.googleAI())` + early `configureAppCheck` (`MainActivity.onCreate`) with zero embedded API key. Primary `gemini-4-hydrogen` (`ThinkingLevel.LOW`, `25s`) fails over to `gemini-3.5-flash-lite` (`ThinkingLevel.MINIMAL`, `35s`) strictly on timeouts or transient `502`/`503`/`504`/overload — never on `CancellationException`, HTTP `400`, `401`/`403` App Check, or `429`/quota errors. | `FirebaseAiTutorGateway.kt`, `AiModelRouterPolicy.kt`, `AI_TUTOR_SETUP.md` |
+| **CD-28** | Exam-Free AI, PII Sanitization & Local-Only Room v5 | Active `MockRunnerScreen` strictly forbids AI features; `AiConsentModal` gates first remote AI use; `AiPrivacySanitizer` redacts email/CNIC/phone and blocks retired/archived questions; saved AI plans/notes (`ai_saved_learning_artifacts`, Room v5 `MIGRATION_4_5`) remain local-only without overwriting `dailyQuestionTarget` and purge cleanly on Settings clear or account deletion. | `MockRunnerScreen.kt`, `AiPrivacySanitizer.kt`, `PHASE_6_IMPLEMENTATION_REPORT.md` |
 
 ---
 

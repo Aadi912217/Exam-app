@@ -121,7 +121,9 @@ class CadrePrepAppRobolectricTest {
         composeTestRule.setContent {
             CadrePrepRoot(appContainer = container)
         }
-        composeTestRule.waitForIdle()
+        composeTestRule.waitUntil(timeoutMillis = 5_000) {
+            composeTestRule.onAllNodesWithTag("bottom_navigation_bar").fetchSemanticsNodes().isNotEmpty()
+        }
 
         // Should land directly on Home with Bottom Navigation Bar
         composeTestRule.onNodeWithTag("bottom_navigation_bar").assertIsDisplayed()
@@ -165,7 +167,9 @@ class CadrePrepAppRobolectricTest {
         composeTestRule.setContent {
             CadrePrepRoot(appContainer = container)
         }
-        composeTestRule.waitForIdle()
+        composeTestRule.waitUntil(timeoutMillis = 5_000) {
+            composeTestRule.onAllNodesWithTag("side_navigation_rail").fetchSemanticsNodes().isNotEmpty()
+        }
 
         composeTestRule.onNodeWithTag("side_navigation_rail").assertIsDisplayed()
         composeTestRule.onNodeWithTag("nav_item_home").assertIsSelected()
@@ -186,7 +190,9 @@ class CadrePrepAppRobolectricTest {
         composeTestRule.setContent {
             CadrePrepRoot(appContainer = container)
         }
-        composeTestRule.waitForIdle()
+        composeTestRule.waitUntil(timeoutMillis = 5_000) {
+            composeTestRule.onAllNodesWithTag("nav_item_exams").fetchSemanticsNodes().isNotEmpty()
+        }
 
         composeTestRule.onNodeWithTag("nav_item_exams").performClick()
         composeTestRule.waitForIdle()
@@ -234,7 +240,9 @@ class CadrePrepAppRobolectricTest {
         composeTestRule.setContent {
             CadrePrepRoot(appContainer = container)
         }
-        composeTestRule.waitForIdle()
+        composeTestRule.waitUntil(timeoutMillis = 5_000) {
+            composeTestRule.onAllNodesWithTag("home_settings_button").fetchSemanticsNodes().isNotEmpty()
+        }
 
         composeTestRule.onNodeWithTag("home_settings_button").performClick()
         composeTestRule.waitForIdle()

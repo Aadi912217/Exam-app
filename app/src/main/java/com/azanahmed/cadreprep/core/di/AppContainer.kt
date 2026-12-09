@@ -39,6 +39,15 @@ import com.azanahmed.cadreprep.feature.account.data.FirebaseGoogleAuthGateway
 import com.azanahmed.cadreprep.feature.account.data.GoogleAuthGateway
 import com.azanahmed.cadreprep.feature.account.domain.AccountDeletionUseCase
 import com.azanahmed.cadreprep.feature.account.domain.AccountMergeUseCase
+import com.azanahmed.cadreprep.feature.ai.data.AiTutorGateway
+import com.azanahmed.cadreprep.feature.ai.data.AiTutorRepository
+import com.azanahmed.cadreprep.feature.ai.data.AiUsageLimiter
+import com.azanahmed.cadreprep.feature.ai.data.DefaultAiTutorRepository
+import com.azanahmed.cadreprep.feature.ai.data.FirebaseAiTutorGateway
+import com.azanahmed.cadreprep.feature.ai.domain.ExplainQuestionWithAiUseCase
+import com.azanahmed.cadreprep.feature.ai.domain.GenerateAiStudyMaterialUseCase
+import com.azanahmed.cadreprep.feature.ai.domain.GenerateAiStudyPlanUseCase
+import com.azanahmed.cadreprep.feature.ai.domain.ManageSavedAiArtifactsUseCase
 import com.azanahmed.cadreprep.feature.analytics.data.AnalyticsRepository
 import com.azanahmed.cadreprep.feature.analytics.data.RoomAnalyticsRepository
 import com.azanahmed.cadreprep.feature.dailychallenge.data.DailyChallengeRepository
@@ -106,6 +115,13 @@ interface AppContainer {
     val startMockAttemptUseCase: StartMockAttemptUseCase
     val autoSubmitExpiredAttemptUseCase: AutoSubmitExpiredAttemptUseCase
     val restoreActiveMockAttemptUseCase: RestoreActiveMockAttemptUseCase
+    val aiUsageLimiter: AiUsageLimiter
+    val aiTutorGateway: AiTutorGateway
+    val aiTutorRepository: AiTutorRepository
+    val explainQuestionWithAiUseCase: ExplainQuestionWithAiUseCase
+    val generateAiStudyPlanUseCase: GenerateAiStudyPlanUseCase
+    val generateAiStudyMaterialUseCase: GenerateAiStudyMaterialUseCase
+    val manageSavedAiArtifactsUseCase: ManageSavedAiArtifactsUseCase
 }
 
 class DefaultAppContainer(
@@ -442,4 +458,35 @@ class DefaultAppContainer(
             attemptRepository = mockAttemptRepository,
             getRemainingTimeUseCase = getRemainingTimeUseCase,
         )
+
+    override val aiUsageLimiter: AiUsageLimiter =
+        AiUsageLimiter(clock = clock)
+
+    override val aiTutorGateway: AiTutorGateway =
+        FirebaseAiTutorGateway(firebaseEnvironment = firebaseEnvironment)
+
+    override val aiTutorRepository: AiTutorRepository =
+        DefaultAiTutorRepository(
+            aiTutorGateway = aiTutorGateway,
+            aiArtifactDao = database.aiArtifactDao(),
+            activeOwnerProvider = activeOwnerProvider,
+            preferencesRepository = preferencesRepository,
+            connectivityMonitor = connectivityMonitor,
+            usageLimiter = aiUsageLimiter,
+            clock = clock,
+            dispatchers = dispatchers,
+            isDebugContentAllowed = isDebugContentAllowed,
+        )
+
+    override val explainQuestionWithAiUseCase: ExplainQuestionWithAiUseCase =
+        ExplainQuestionWithAiUseCase(aiTutorRepository)
+
+    override val generateAiStudyPlanUseCase: GenerateAiStudyPlanUseCase =
+        GenerateAiStudyPlanUseCase(aiTutorRepository)
+
+    override val generateAiStudyMaterialUseCase: GenerateAiStudyMaterialUseCase =
+        GenerateAiStudyMaterialUseCase(aiTutorRepository)
+
+    override val manageSavedAiArtifactsUseCase: ManageSavedAiArtifactsUseCase =
+        ManageSavedAiArtifactsUseCase(aiTutorRepository)
 }

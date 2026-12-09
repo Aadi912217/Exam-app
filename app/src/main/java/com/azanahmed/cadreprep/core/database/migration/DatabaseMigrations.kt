@@ -711,5 +711,32 @@ object DatabaseMigrations {
         }
     }
 
-    val ALL_MIGRATIONS: Array<Migration> = arrayOf(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4)
+    val MIGRATION_4_5: Migration = object : Migration(4, 5) {
+        override fun migrate(db: SupportSQLiteDatabase) {
+            db.execSQL(
+                """
+                CREATE TABLE IF NOT EXISTS `ai_saved_learning_artifacts` (
+                    `artifact_id` TEXT NOT NULL,
+                    `owner_id` TEXT NOT NULL,
+                    `artifact_type` TEXT NOT NULL,
+                    `title` TEXT NOT NULL,
+                    `subject_id` TEXT,
+                    `topic_id` TEXT,
+                    `content_json` TEXT NOT NULL,
+                    `summary_text` TEXT NOT NULL,
+                    `model_id` TEXT NOT NULL,
+                    `prompt_version` TEXT NOT NULL,
+                    `created_at_epoch_ms` INTEGER NOT NULL,
+                    `updated_at_epoch_ms` INTEGER NOT NULL,
+                    PRIMARY KEY(`artifact_id`)
+                )
+                """.trimIndent(),
+            )
+            db.execSQL(
+                "CREATE INDEX IF NOT EXISTS `idx_asla_owner_type_updated` ON `ai_saved_learning_artifacts` (`owner_id`, `artifact_type`, `updated_at_epoch_ms`)",
+            )
+        }
+    }
+
+    val ALL_MIGRATIONS: Array<Migration> = arrayOf(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5)
 }

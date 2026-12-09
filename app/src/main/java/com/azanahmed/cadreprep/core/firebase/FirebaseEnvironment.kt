@@ -8,9 +8,6 @@ import com.azanahmed.cadreprep.core.model.FirebaseAvailability
 import com.google.android.gms.common.ConnectionResult
 import com.google.android.gms.common.GoogleApiAvailability
 import com.google.firebase.FirebaseApp
-import com.google.firebase.appcheck.FirebaseAppCheck
-import com.google.firebase.appcheck.debug.DebugAppCheckProviderFactory
-import com.google.firebase.appcheck.playintegrity.PlayIntegrityAppCheckProviderFactory
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.firestore.FirebaseFirestore
 import com.google.firebase.firestore.FirebaseFirestoreSettings
@@ -99,19 +96,13 @@ class FirebaseEnvironment(
     }
 
     private fun configureAppCheck(app: FirebaseApp) {
-        if (appCheckConfigured) return
-        runCatching {
-            val appCheck = FirebaseAppCheck.getInstance(app)
-            val factory = if (BuildConfig.DEBUG) {
-                DebugAppCheckProviderFactory.getInstance()
-            } else {
-                PlayIntegrityAppCheckProviderFactory.getInstance()
-            }
-            appCheck.installAppCheckProviderFactory(factory)
+        if (appCheckConfigured || AppCheckBootstrapState.isInstalled) {
             appCheckConfigured = true
-        }.onFailure {
-            Log.w(TAG, "Firebase App Check initialization skipped", it)
+            return
         }
+        configureAppCheck(appContext, null)
+        appCheckConfigured = AppCheckBootstrapState.isInstalled
+        app.name
     }
 
     companion object {

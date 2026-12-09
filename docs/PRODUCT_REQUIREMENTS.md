@@ -1,6 +1,6 @@
 # Product Requirements Document (PRD) — CadrePrep
 
-**Document Status:** Phase 1 Foundation Implemented (Brand Locked; Phases 2–8 Approved Roadmap)  
+**Document Status:** Phases 1–6 Implemented (Phases 7–8 Upcoming Roadmap)  
 **Commercial Brand:** **CadrePrep** (*"Prepare with purpose."*) — formerly codenamed Project Exam in Phase 0  
 **Development Application ID:** `com.azanahmed.cadreprep`  
 **Target Platform:** Android (Kotlin, Jetpack Compose, Material 3, Offline-First)  

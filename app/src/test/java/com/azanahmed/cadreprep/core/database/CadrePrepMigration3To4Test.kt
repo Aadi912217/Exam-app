@@ -163,9 +163,9 @@ class CadrePrepMigration3To4Test {
         }
         v3Helper.close()
 
-        // 2. Open with Room v4 using MIGRATION_3_4 (triggers strict onValidateSchema!)
+        // 2. Open with Room using ALL_MIGRATIONS (migrates v3 -> v4 -> v5 and triggers strict onValidateSchema)
         val migratedDb = Room.databaseBuilder(context, CadrePrepDatabase::class.java, dbFile.absolutePath)
-            .addMigrations(DatabaseMigrations.MIGRATION_3_4)
+            .addMigrations(*DatabaseMigrations.ALL_MIGRATIONS)
             .allowMainThreadQueries()
             .build()
         openDb = migratedDb

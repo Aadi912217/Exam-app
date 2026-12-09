@@ -18,6 +18,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.Assignment
 import androidx.compose.material.icons.outlined.Analytics
+import androidx.compose.material.icons.outlined.AutoAwesome
 import androidx.compose.material.icons.outlined.AutoStories
 import androidx.compose.material.icons.outlined.CalendarToday
 import androidx.compose.material.icons.outlined.CloudDone
@@ -88,6 +89,8 @@ fun HomeScreen(
     onOpenPracticeResult: (String) -> Unit = {},
     onOpenAccount: () -> Unit = {},
     onOpenContentPacks: () -> Unit = {},
+    aiTutorEnabled: Boolean = true,
+    onOpenAiHub: () -> Unit = {},
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
 
@@ -885,6 +888,54 @@ fun HomeScreen(
                                         )
                                         Text("Mistakes (${summary.activeMistakesCount})")
                                     }
+                                }
+                            }
+                        }
+                    }
+
+                    if (aiTutorEnabled) {
+                        item {
+                            Card(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .testTag("home_ai_tutor_card"),
+                                shape = MaterialTheme.shapes.large,
+                                colors = CardDefaults.cardColors(
+                                    containerColor = MaterialTheme.colorScheme.surface,
+                                ),
+                                border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.55f)),
+                            ) {
+                                Column(
+                                    modifier = Modifier.padding(16.dp),
+                                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                                ) {
+                                    Row(
+                                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Outlined.AutoAwesome,
+                                            contentDescription = null,
+                                            tint = MaterialTheme.colorScheme.primary,
+                                        )
+                                        Text(
+                                            text = "AI Study Assistant",
+                                            style = MaterialTheme.typography.titleMedium,
+                                            color = MaterialTheme.colorScheme.onSurface,
+                                        )
+                                    }
+                                    Text(
+                                        text = "Generate 3–7 day study plans, topic revision sheets, or inspect your saved AI study library offline.",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    )
+                                    SecondaryActionButton(
+                                        text = "Open AI Study Assistant",
+                                        leadingIcon = Icons.Outlined.AutoAwesome,
+                                        onClick = onOpenAiHub,
+                                        modifier = Modifier.fillMaxWidth(),
+                                        testTag = "home_open_ai_hub_button",
+                                    )
                                 }
                             }
                         }

@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.AutoAwesome
 import androidx.compose.material.icons.outlined.BookmarkAdded
 import androidx.compose.material.icons.outlined.BookmarkBorder
 import androidx.compose.material.icons.outlined.Flag
@@ -23,6 +24,7 @@ import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
@@ -45,6 +47,7 @@ import com.azanahmed.cadreprep.core.designsystem.component.SectionHeader
 import com.azanahmed.cadreprep.core.designsystem.component.SelectionChip
 import com.azanahmed.cadreprep.core.model.PracticeReviewFilter
 import com.azanahmed.cadreprep.core.model.PracticeReviewItem
+import com.azanahmed.cadreprep.core.model.Question
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -53,6 +56,8 @@ fun PracticeResultScreen(
     onNavigateBack: () -> Unit,
     onDoneToHub: () -> Unit,
     modifier: Modifier = Modifier,
+    aiTutorEnabled: Boolean = true,
+    onAskAiTutor: (question: Question, selectedOptionId: String?) -> Unit = { _, _ -> },
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val snackbarHostState = remember { SnackbarHostState() }
@@ -201,10 +206,14 @@ fun PracticeResultScreen(
                             ) { item ->
                                 ResultQuestionReviewCard(
                                     item = item,
+                                    aiTutorEnabled = aiTutorEnabled,
                                     onToggleBookmark = {
                                         viewModel.toggleBookmark(item.question.questionId)
                                     },
                                     onReport = { viewModel.openReportDialog(item.question) },
+                                    onAskAi = {
+                                        onAskAiTutor(item.question, item.answer?.selectedOptionId)
+                                    },
                                 )
                             }
                         }
@@ -266,8 +275,10 @@ private fun ResultStatPill(
 @Composable
 private fun ResultQuestionReviewCard(
     item: PracticeReviewItem,
+    aiTutorEnabled: Boolean,
     onToggleBookmark: () -> Unit,
     onReport: () -> Unit,
+    onAskAi: () -> Unit,
 ) {
     val question = item.question
     val answer = item.answer
@@ -409,6 +420,22 @@ private fun ResultQuestionReviewCard(
                 style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
+
+            if (aiTutorEnabled) {
+                OutlinedButton(
+                    onClick = onAskAi,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("result_ask_ai_${question.questionId}"),
+                ) {
+                    Icon(
+                        imageVector = Icons.Outlined.AutoAwesome,
+                        contentDescription = null,
+                        modifier = Modifier.padding(end = 6.dp),
+                    )
+                    Text("Ask AI Tutor")
+                }
+            }
         }
     }
 }

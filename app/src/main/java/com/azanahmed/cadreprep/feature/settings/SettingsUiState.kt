@@ -13,4 +13,10 @@ data class SettingsUiState(
     val accountProfile: AccountProfile = AccountProfile(),
     val syncStatus: SyncStatusSummary = SyncStatusSummary(),
     val installedPacksCount: Int = 0,
+    val aiTutorEnabled: Boolean = true,
+    val aiDataUseConsentAccepted: Boolean = false,
+    val savedAiPlansCount: Int = 0,
+    val savedAiMaterialsCount: Int = 0,
+    val showAiDisclosureDialog: Boolean = false,
+    val aiStatusMessage: String? = null,
 )

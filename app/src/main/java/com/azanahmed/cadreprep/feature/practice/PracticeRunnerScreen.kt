@@ -17,6 +17,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.automirrored.outlined.ArrowForward
+import androidx.compose.material.icons.outlined.AutoAwesome
 import androidx.compose.material.icons.outlined.BookmarkAdded
 import androidx.compose.material.icons.outlined.BookmarkBorder
 import androidx.compose.material.icons.outlined.CheckCircle
@@ -60,6 +61,7 @@ import com.azanahmed.cadreprep.core.designsystem.component.DisclaimerBanner
 import com.azanahmed.cadreprep.core.designsystem.component.EmptyStateView
 import com.azanahmed.cadreprep.core.designsystem.component.LoadingStateView
 import com.azanahmed.cadreprep.core.model.FeedbackMode
+import com.azanahmed.cadreprep.core.model.Question
 import com.azanahmed.cadreprep.core.model.QuestionOption
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
@@ -69,6 +71,8 @@ fun PracticeRunnerScreen(
     onNavigateToResult: (String) -> Unit,
     onExitForLater: () -> Unit,
     modifier: Modifier = Modifier,
+    aiTutorEnabled: Boolean = true,
+    onAskAiTutor: (question: Question, selectedOptionId: String?) -> Unit = { _, _ -> },
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val snackbarHostState = remember { SnackbarHostState() }
@@ -444,6 +448,21 @@ fun PracticeRunnerScreen(
                                             style = MaterialTheme.typography.labelSmall,
                                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                                         )
+                                        if (aiTutorEnabled) {
+                                            OutlinedButton(
+                                                onClick = { onAskAiTutor(question, savedAnswer.selectedOptionId) },
+                                                modifier = Modifier
+                                                    .fillMaxWidth()
+                                                    .testTag("runner_ask_ai_button"),
+                                            ) {
+                                                Icon(
+                                                    imageVector = Icons.Outlined.AutoAwesome,
+                                                    contentDescription = null,
+                                                    modifier = Modifier.padding(end = 6.dp),
+                                                )
+                                                Text("Ask AI Tutor")
+                                            }
+                                        }
                                     }
                                 }
                             }

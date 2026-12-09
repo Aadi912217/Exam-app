@@ -14,6 +14,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.AutoAwesome
 import androidx.compose.material.icons.outlined.BookmarkAdded
 import androidx.compose.material.icons.outlined.BookmarkBorder
 import androidx.compose.material.icons.outlined.CheckCircle
@@ -54,6 +55,8 @@ fun MistakesHubScreen(
     onOpenBookmarks: () -> Unit,
     onSessionStarted: (String) -> Unit,
     modifier: Modifier = Modifier,
+    aiTutorEnabled: Boolean = true,
+    onAskAiTutor: (questionId: String) -> Unit = {},
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
 
@@ -232,10 +235,12 @@ fun MistakesHubScreen(
                         ) { item ->
                             MistakeItemCard(
                                 item = item,
+                                aiTutorEnabled = aiTutorEnabled,
                                 onToggleBookmark = { viewModel.toggleBookmark(item.questionId) },
                                 onPracticeItem = {
                                     viewModel.startSingleQuestionRevision(item, onSessionStarted)
                                 },
+                                onAskAi = { onAskAiTutor(item.questionId) },
                             )
                         }
                     }
@@ -342,8 +347,10 @@ private fun SummaryStatTile(
 @Composable
 private fun MistakeItemCard(
     item: MistakeQuestionItem,
+    aiTutorEnabled: Boolean,
     onToggleBookmark: () -> Unit,
     onPracticeItem: () -> Unit,
+    onAskAi: () -> Unit,
 ) {
     val semantic = CadrePrepThemeTokens.semanticColors
     val badgeBg = if (item.needsRevision) {
@@ -449,6 +456,21 @@ private fun MistakeItemCard(
                         modifier = Modifier.padding(end = 4.dp),
                     )
                     Text("Revise")
+                }
+            }
+            if (aiTutorEnabled) {
+                OutlinedButton(
+                    onClick = onAskAi,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("mistake_ask_ai_${item.questionId}"),
+                ) {
+                    Icon(
+                        imageVector = Icons.Outlined.AutoAwesome,
+                        contentDescription = null,
+                        modifier = Modifier.padding(end = 6.dp),
+                    )
+                    Text("Ask AI Tutor")
                 }
             }
         }

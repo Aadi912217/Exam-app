@@ -10,6 +10,7 @@ import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.emptyPreferences
 import androidx.datastore.preferences.core.intPreferencesKey
+import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.core.stringSetPreferencesKey
 import androidx.datastore.preferences.preferencesDataStoreFile
@@ -72,6 +73,10 @@ class DataStorePreferencesRepository(
                         val themeMode = ThemeMode.fromStoredValue(prefs[KEY_THEME_MODE])
                         val wifiOnly = entity?.wifiOnlyDownloads ?: (prefs[KEY_WIFI_ONLY_DOWNLOADS] ?: true)
                         val cloudSync = entity?.cloudSyncEnabled ?: (prefs[KEY_CLOUD_SYNC_ENABLED] ?: true)
+                        val aiTutorEnabled = prefs[KEY_AI_TUTOR_ENABLED] ?: true
+                        val aiConsentAccepted = prefs[KEY_AI_DATA_CONSENT_ACCEPTED] ?: false
+                        val aiConsentVersion = prefs[KEY_AI_CONSENT_VERSION] ?: 0
+                        val aiConsentEpochMs = prefs[KEY_AI_CONSENT_EPOCH_MS]
                         if (entity != null) {
                             UserPreferences(
                                 onboardingCompleted = entity.onboardingCompleted,
@@ -83,6 +88,10 @@ class DataStorePreferencesRepository(
                                 themeMode = themeMode,
                                 wifiOnlyDownloads = wifiOnly,
                                 cloudSyncEnabled = cloudSync,
+                                aiTutorEnabled = aiTutorEnabled,
+                                aiDataUseConsentAccepted = aiConsentAccepted,
+                                aiConsentVersionAccepted = aiConsentVersion,
+                                aiConsentAcceptedEpochMs = aiConsentEpochMs,
                             )
                         } else if (OwnerScope.isGuest(ownerId)) {
                             prefs.toLegacyUserPreferences()
@@ -94,6 +103,10 @@ class DataStorePreferencesRepository(
                                 themeMode = themeMode,
                                 wifiOnlyDownloads = wifiOnly,
                                 cloudSyncEnabled = cloudSync,
+                                aiTutorEnabled = aiTutorEnabled,
+                                aiDataUseConsentAccepted = aiConsentAccepted,
+                                aiConsentVersionAccepted = aiConsentVersion,
+                                aiConsentAcceptedEpochMs = aiConsentEpochMs,
                             )
                         }
                     }
@@ -202,6 +215,23 @@ class DataStorePreferencesRepository(
         )
     }
 
+    override suspend fun updateAiTutorEnabled(enabled: Boolean) {
+        dataStore.edit { prefs ->
+            prefs[KEY_AI_TUTOR_ENABLED] = enabled
+        }
+    }
+
+    override suspend fun acceptAiDataConsent(
+        version: Int,
+        acceptedAtEpochMs: Long,
+    ) {
+        dataStore.edit { prefs ->
+            prefs[KEY_AI_DATA_CONSENT_ACCEPTED] = true
+            prefs[KEY_AI_CONSENT_VERSION] = version
+            prefs[KEY_AI_CONSENT_EPOCH_MS] = acceptedAtEpochMs
+        }
+    }
+
     private suspend fun editOwnerScopedPreferences(
         mutateDataStore: (androidx.datastore.preferences.core.MutablePreferences) -> Unit,
         mutateEntity: (AccountPreferenceEntity, Long) -> AccountPreferenceEntity,
@@ -253,6 +283,10 @@ class DataStorePreferencesRepository(
         themeMode = ThemeMode.fromStoredValue(this[KEY_THEME_MODE]),
         wifiOnlyDownloads = this[KEY_WIFI_ONLY_DOWNLOADS] ?: true,
         cloudSyncEnabled = this[KEY_CLOUD_SYNC_ENABLED] ?: true,
+        aiTutorEnabled = this[KEY_AI_TUTOR_ENABLED] ?: true,
+        aiDataUseConsentAccepted = this[KEY_AI_DATA_CONSENT_ACCEPTED] ?: false,
+        aiConsentVersionAccepted = this[KEY_AI_CONSENT_VERSION] ?: 0,
+        aiConsentAcceptedEpochMs = this[KEY_AI_CONSENT_EPOCH_MS],
     )
 
     companion object {
@@ -265,6 +299,10 @@ class DataStorePreferencesRepository(
         val KEY_THEME_MODE = stringPreferencesKey("theme_mode")
         val KEY_WIFI_ONLY_DOWNLOADS = booleanPreferencesKey("wifi_only_downloads")
         val KEY_CLOUD_SYNC_ENABLED = booleanPreferencesKey("cloud_sync_enabled")
+        val KEY_AI_TUTOR_ENABLED = booleanPreferencesKey("ai_tutor_enabled")
+        val KEY_AI_DATA_CONSENT_ACCEPTED = booleanPreferencesKey("ai_data_consent_accepted")
+        val KEY_AI_CONSENT_VERSION = intPreferencesKey("ai_consent_version")
+        val KEY_AI_CONSENT_EPOCH_MS = longPreferencesKey("ai_consent_epoch_ms")
 
         fun createDataStore(
             context: Context,

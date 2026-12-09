@@ -25,4 +25,15 @@
     <string name="sync_guest_mode_title">Local Guest Mode</string>
     <string name="sync_guest_mode_summary">Your practice, mock exams, bookmarks, and analytics work 100% offline. Optional Google Sign-In lets you sync verified progress across devices.</string>
     <string name="content_packs_empty_notice">No verified public content packs are published yet. New packs will appear here once editorial verification completes.</string>
+    <string name="ai_tutor_title">AI Study Assistant</string>
+    <string name="ai_tutor_ask_action">Ask AI Tutor</string>
+    <string name="ai_tutor_disclaimer">AI-generated learning explanation. Verify key facts and official examination rules against authoritative sources.</string>
+    <string name="ai_study_material_disclaimer">AI-generated learning material. Verify important facts against authoritative sources.</string>
+    <string name="ai_current_affairs_caution">Current affairs facts change frequently. Confirm recent appointments, indices, and dates against official sources.</string>
+    <string name="ai_study_plan_title">AI Study Plan</string>
+    <string name="ai_study_material_title">AI Study Notes</string>
+    <string name="ai_offline_message">AI Tutor needs an internet connection. Offline Practice, Mocks, Mistakes Revision, and Analytics remain available.</string>
+    <string name="ai_disabled_message">AI Study Assistant is turned off in Settings. You can re-enable it anytime under AI Study Assistant settings.</string>
+    <string name="ai_consent_title">AI Study Assistant Data Notice</string>
+    <string name="ai_consent_summary">Before sending a prompt to Gemini via Firebase AI Logic, review what CadrePrep shares: only the current question context, your typed follow-up (max 500 characters), or minimized subject/topic study summaries. CadrePrep never sends your name, email, Google UID, CNIC, or raw attempt logs.</string>
 </resources>

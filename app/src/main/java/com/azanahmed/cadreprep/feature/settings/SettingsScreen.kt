@@ -17,6 +17,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowRight
+import androidx.compose.material.icons.outlined.AutoAwesome
 import androidx.compose.material.icons.outlined.DownloadForOffline
 import androidx.compose.material.icons.outlined.PersonOutline
 import androidx.compose.material.icons.outlined.VerifiedUser
@@ -24,8 +25,11 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -44,6 +48,7 @@ import com.azanahmed.cadreprep.core.designsystem.component.SectionHeader
 import com.azanahmed.cadreprep.core.designsystem.component.SelectionChip
 import com.azanahmed.cadreprep.core.model.DailyStudyGoal
 import com.azanahmed.cadreprep.core.model.ThemeMode
+import com.azanahmed.cadreprep.feature.ai.ui.AiConsentModal
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -291,6 +296,117 @@ fun SettingsScreen(
                     }
                 }
 
+                // AI Study Assistant settings
+                item {
+                    SectionHeader(
+                        title = stringResource(R.string.ai_tutor_title),
+                        subtitle = "Optional Gemini-assisted explanations, study plans, and notes",
+                    )
+                }
+                item {
+                    Card(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .testTag("settings_ai_card"),
+                        shape = MaterialTheme.shapes.large,
+                        colors = CardDefaults.cardColors(
+                            containerColor = MaterialTheme.colorScheme.surface,
+                        ),
+                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                    ) {
+                        Column(
+                            modifier = Modifier.padding(16.dp),
+                            verticalArrangement = Arrangement.spacedBy(12.dp),
+                        ) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Outlined.AutoAwesome,
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.primary,
+                                )
+                                Column(
+                                    modifier = Modifier.weight(1f),
+                                    verticalArrangement = Arrangement.spacedBy(2.dp),
+                                ) {
+                                    Text(
+                                        text = "Enable AI Tutor & Study Helpers",
+                                        style = MaterialTheme.typography.titleSmall,
+                                        color = MaterialTheme.colorScheme.onSurface,
+                                    )
+                                    Text(
+                                        text = "Turn off anytime. Practice, Mock Exams, Mistakes Revision, and Analytics remain 100% available offline.",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    )
+                                }
+                                Switch(
+                                    checked = uiState.aiTutorEnabled,
+                                    onCheckedChange = viewModel::setAiTutorEnabled,
+                                    modifier = Modifier.testTag("settings_ai_toggle"),
+                                )
+                            }
+
+                            uiState.aiStatusMessage?.let { msg ->
+                                Surface(
+                                    shape = MaterialTheme.shapes.small,
+                                    color = MaterialTheme.colorScheme.secondaryContainer,
+                                    modifier = Modifier.fillMaxWidth(),
+                                ) {
+                                    Text(
+                                        text = msg,
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSecondaryContainer,
+                                        modifier = Modifier.padding(10.dp),
+                                    )
+                                }
+                            }
+
+                            OutlinedButton(
+                                onClick = viewModel::openAiDisclosureDialog,
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .testTag("settings_ai_disclosure_button"),
+                            ) {
+                                Text(
+                                    if (uiState.aiDataUseConsentAccepted) {
+                                        "Review AI Data Disclosure (Accepted)"
+                                    } else {
+                                        "Review AI Data Disclosure (Pending)"
+                                    },
+                                )
+                            }
+
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            ) {
+                                OutlinedButton(
+                                    onClick = viewModel::clearSavedStudyPlans,
+                                    enabled = uiState.savedAiPlansCount > 0,
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .testTag("settings_clear_ai_plans_button"),
+                                ) {
+                                    Text("Clear AI Plans (${uiState.savedAiPlansCount})")
+                                }
+                                OutlinedButton(
+                                    onClick = viewModel::clearSavedStudyMaterials,
+                                    enabled = uiState.savedAiMaterialsCount > 0,
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .testTag("settings_clear_ai_notes_button"),
+                                ) {
+                                    Text("Clear AI Notes (${uiState.savedAiMaterialsCount})")
+                                }
+                            }
+                        }
+                    }
+                }
+
                 // About CadrePrep & version
                 item {
                     SectionHeader(title = "About CadrePrep")
@@ -338,5 +454,12 @@ fun SettingsScreen(
                 }
             }
         }
+    }
+
+    if (uiState.showAiDisclosureDialog) {
+        AiConsentModal(
+            onAccept = viewModel::acceptAiConsentFromSettings,
+            onDecline = viewModel::dismissAiDisclosureDialog,
+        )
     }
 }

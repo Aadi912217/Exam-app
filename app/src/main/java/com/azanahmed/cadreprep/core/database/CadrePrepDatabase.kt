@@ -7,6 +7,7 @@ import androidx.room.RoomDatabase
 import androidx.room.TypeConverters
 import com.azanahmed.cadreprep.core.database.converter.DatabaseConverters
 import com.azanahmed.cadreprep.core.database.dao.AccountDao
+import com.azanahmed.cadreprep.core.database.dao.AiArtifactDao
 import com.azanahmed.cadreprep.core.database.dao.AnalyticsDao
 import com.azanahmed.cadreprep.core.database.dao.CatalogDao
 import com.azanahmed.cadreprep.core.database.dao.ContentPackDao
@@ -21,6 +22,7 @@ import com.azanahmed.cadreprep.core.database.dao.RevisionDao
 import com.azanahmed.cadreprep.core.database.dao.SeedMetadataDao
 import com.azanahmed.cadreprep.core.database.dao.SyncDao
 import com.azanahmed.cadreprep.core.database.entity.AccountPreferenceEntity
+import com.azanahmed.cadreprep.core.database.entity.AiSavedArtifactEntity
 import com.azanahmed.cadreprep.core.database.entity.AuthoritySourceEntity
 import com.azanahmed.cadreprep.core.database.entity.BookmarkEntity
 import com.azanahmed.cadreprep.core.database.entity.ContentPackEntity
@@ -98,8 +100,9 @@ import com.azanahmed.cadreprep.core.database.migration.DatabaseMigrations
         SyncStateEntity::class,
         ContentPackEntity::class,
         QuestionSnapshotEntity::class,
+        AiSavedArtifactEntity::class,
     ],
-    version = 4,
+    version = 5,
     exportSchema = true,
 )
 @TypeConverters(DatabaseConverters::class)
@@ -118,6 +121,7 @@ abstract class CadrePrepDatabase : RoomDatabase() {
     abstract fun syncDao(): SyncDao
     abstract fun contentPackDao(): ContentPackDao
     abstract fun ownerDataDao(): OwnerDataDao
+    abstract fun aiArtifactDao(): AiArtifactDao
 
     companion object {
         const val DATABASE_NAME = "cadreprep.db"

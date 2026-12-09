@@ -14,4 +14,8 @@ data class UserPreferences(
     val themeMode: ThemeMode = ThemeMode.SYSTEM,
     val wifiOnlyDownloads: Boolean = true,
     val cloudSyncEnabled: Boolean = true,
+    val aiTutorEnabled: Boolean = true,
+    val aiDataUseConsentAccepted: Boolean = false,
+    val aiConsentVersionAccepted: Int = 0,
+    val aiConsentAcceptedEpochMs: Long? = null,
 )

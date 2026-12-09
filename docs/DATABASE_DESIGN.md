@@ -1,6 +1,6 @@
 # Database Design Specification — CadrePrep
 
-**Document Status:** Phase 4 Live Room v3 Schema (`CadrePrepDatabase`, 31 Tables, `1.json`/`2.json`/`3.json` Exported); Firestore Cloud Layer Scheduled for Phase 5  
+**Document Status:** Phase 6 Live Room v5 Schema (`CadrePrepDatabase`, `38` Tables, `1.json`..`5.json` Exported) & Live Phase 5 Firestore Cloud Layer  
 **Scope:** Local Room SQLite Schema (Offline Source of Truth), Cloud Firestore Schema (Named Database `R.string.firestore_database_id`), DataStore Preferences, and Sync Ownership
 
 ---
@@ -8,11 +8,13 @@
 ## 1. Architectural Principles
 
 1. **Dual-Layer Design (Room + Firestore):**
-   - **Room (SQLite) — Live at `CadrePrepDatabase` v3 (31 tables, non-destructive `MIGRATION_1_2` and `MIGRATION_2_3`):**
-     - *Phase 2 (`version = 1`, `1.json`, 20 tables):* Catalog taxonomy (`examination_authorities`, `authority_sources`, `exams`, `exam_focus_areas`, `subjects`, `topics`, `exam_configurations`, `syllabi`, `syllabus_entries`), normalized question bank (`questions`, `question_options`, `question_exam_links`), practice state & answers (`practice_sessions`, `practice_session_subject_filters`, `practice_session_questions`, `practice_answers`), candidate interactions (`bookmarks`, `question_reports_outbox`), and seed/pack audit metadata (`seed_metadata`, `installed_content_metadata`).
+   - **Room (SQLite) — Live at `CadrePrepDatabase` v5 (`38` tables, non-destructive `MIGRATION_1_2` through `MIGRATION_4_5`, `identityHash = 136459bf6d0053204b649d4420879116`):**
+     - *Phase 2 (`version = 1`, `1.json`, 20 tables):* Catalog taxonomy (`examination_authorities`, `authority_sources`, `exams`, `exam_focus_areas`, `subjects`, `topics`, `exam_configurations`, `syllabi`, `syllabus_entries`), normalized question bank (`questions`, `question_options`, `question_exam_links`), practice state & answers (`practice_sessions`, `practice_session_subject_filters`, `practice_session_questions`, `practice_answers`), candidate interactions (`bookmarks`, `question_reports_outbox` / `question_reports`), and seed/pack audit metadata (`seed_metadata`, `installed_content_metadata`).
      - *Phase 3 (`version = 2`, `2.json`, +7 tables):* Mock blueprints & immutable attempt snapshots (`mock_blueprints`, `mock_blueprint_sources`, `mock_sections`, `mock_exam_attempts`, `mock_attempt_sections`, `mock_attempt_questions`, `mock_attempt_answers`).
-     - *Phase 4 (`version = 3`, `3.json`, `identityHash = f12616d55d80384bb4b9c326e1f5f69d`, +4 tables & `practice_sessions.challenge_date_key`):* Immutable chronological attempt ledger (`question_attempt_events`), reduced per-question mastery & revision state (`user_progress`), PKT daily challenge headers (`daily_challenges`), and deterministic daily challenge question lists (`daily_challenge_questions`).
-   - **Cloud Firestore (Phase 5 Target):** Stores user account/sync state under `/users/{userId}/...`, lightweight published catalog/pack metadata, daily challenges, and candidate-submitted `questionReports`.
+     - *Phase 4 (`version = 3`, `3.json`, +4 tables & `practice_sessions.challenge_date_key`):* Immutable chronological attempt ledger (`question_attempt_events`), reduced per-question mastery & revision state (`user_progress`), PKT daily challenge headers (`daily_challenges`), and deterministic daily challenge question lists (`daily_challenge_questions`).
+     - *Phase 5 (`version = 4`, `4.json`, +6 tables & multi-owner scoping):* Owner-isolated workspaces (`local_account_profiles`, `account_preferences`, `pending_sync_ops`, `sync_state`, `content_packs`, `question_snapshots`), with `owner_id` scoping (`guest_local` vs `firebase:{uid}`) across user tables.
+     - *Phase 6 (`version = 5`, `5.json`, +1 local-only table):* Saved AI study plans & topic study notes (`ai_saved_learning_artifacts`, `idx_asla_owner_type_updated`) scoped by `owner_id` — strictly local to Room and excluded from `pending_sync_ops` / Firestore sync.
+   - **Cloud Firestore (Phase 5 Live):** Stores user account/sync state under `/users/{userId}/...`, lightweight published `contentPacks`/`contentVersions`, and candidate-submitted `questionReports` on the named database (`R.string.firestore_database_id`).
    - **Why `questions` are NOT fetched 1-by-1 from Firestore by mobile clients:** Storing 800–20,000 MCQs as individual Firestore reads per user install would multiply read billing linearly. Instead, `questions` live in Firestore/Admin CMS as the **authoring/publishing source of truth**, are compiled into versioned `.json.gz` `contentPacks`, and are imported atomically into Room on the client.
 2. **Firestore Type-Safety & Rules Parity Conventions:**
    - All Firestore writes use `FieldValue.serverTimestamp()` for server audit timestamps (`createdAt`, `updatedAt`) alongside `clientUpdatedAtEpochMs` for offline conflict resolution.
@@ -251,14 +253,18 @@
 
 ---
 
-## 4. DataStore Preferences Schema (`user_preferences.preferences_pb`)
-Strictly lightweight UI/device preferences (never bulk records):
+## 4. DataStore Preferences Schema (`cadreprep_user_preferences.preferences_pb`)
+Strictly lightweight UI/device preferences and AI consent flags:
+- `onboarding_completed`: `Boolean`
+- `selected_exam_ids`: `Set<String>`
+- `daily_question_target`: `Int`
 - `theme_mode`: `"SYSTEM"` | `"LIGHT"` | `"DARK"`
 - `wifi_only_downloads`: `Boolean` (default `true`)
-- `active_guest_mode`: `Boolean`
-- `onboarding_completed`: `Boolean`
-- `last_sync_epoch_ms`: `Long`
-- `selected_font_scale_comfort`: `String` (`"STANDARD"` | `"COMFORTABLE"`)
+- `cloud_sync_enabled`: `Boolean` (default `true`)
+- `ai_tutor_enabled`: `Boolean` (default `true`)
+- `ai_data_consent_accepted`: `Boolean` (default `false`)
+- `ai_consent_version`: `Int` (`1` when accepted)
+- `ai_consent_epoch_ms`: `Long?`
 
 ---
 

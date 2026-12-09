@@ -57,6 +57,18 @@ import com.azanahmed.cadreprep.feature.account.data.GoogleAuthGateway
 import com.azanahmed.cadreprep.feature.account.data.GoogleSignInAttemptResult
 import com.azanahmed.cadreprep.feature.account.domain.AccountDeletionUseCase
 import com.azanahmed.cadreprep.feature.account.domain.AccountMergeUseCase
+import com.azanahmed.cadreprep.feature.ai.data.AiGatewayJsonResult
+import com.azanahmed.cadreprep.feature.ai.data.AiGatewayStreamEvent
+import com.azanahmed.cadreprep.feature.ai.data.AiJsonGatewayRequest
+import com.azanahmed.cadreprep.feature.ai.data.AiTextGatewayRequest
+import com.azanahmed.cadreprep.feature.ai.data.AiTutorGateway
+import com.azanahmed.cadreprep.feature.ai.data.AiTutorRepository
+import com.azanahmed.cadreprep.feature.ai.data.AiUsageLimiter
+import com.azanahmed.cadreprep.feature.ai.data.DefaultAiTutorRepository
+import com.azanahmed.cadreprep.feature.ai.domain.ExplainQuestionWithAiUseCase
+import com.azanahmed.cadreprep.feature.ai.domain.GenerateAiStudyMaterialUseCase
+import com.azanahmed.cadreprep.feature.ai.domain.GenerateAiStudyPlanUseCase
+import com.azanahmed.cadreprep.feature.ai.domain.ManageSavedAiArtifactsUseCase
 import com.azanahmed.cadreprep.feature.analytics.data.AnalyticsRepository
 import com.azanahmed.cadreprep.feature.analytics.data.RoomAnalyticsRepository
 import com.azanahmed.cadreprep.feature.dailychallenge.data.DailyChallengeRepository
@@ -377,6 +389,100 @@ class FakePackDownloader(
             deletedFiles += localFilePath
             runCatching { File(localFilePath).delete() }
         }
+    }
+}
+
+class FakeAiTutorGateway(
+    var configured: Boolean = true,
+) : AiTutorGateway {
+    val recordedTextRequests = mutableListOf<AiTextGatewayRequest>()
+    val recordedJsonRequests = mutableListOf<AiJsonGatewayRequest>()
+    var customTextFlowProvider: ((AiTextGatewayRequest) -> kotlinx.coroutines.flow.Flow<AiGatewayStreamEvent>)? = null
+    var jsonResponsesQueue: ArrayDeque<Result<AiGatewayJsonResult>> = ArrayDeque()
+    var defaultPlanJsonResult: Result<AiGatewayJsonResult>? = null
+    var nextTextError: Throwable? = null
+    var artificialDelayMs: Long = 0L
+
+    override fun isConfigured(): Boolean = configured
+
+    override fun streamText(request: AiTextGatewayRequest): kotlinx.coroutines.flow.Flow<AiGatewayStreamEvent> {
+        recordedTextRequests += request
+        customTextFlowProvider?.let { return it(request) }
+        return kotlinx.coroutines.flow.flow {
+            nextTextError?.let { err ->
+                nextTextError = null
+                throw err
+            }
+            if (artificialDelayMs > 0L) {
+                kotlinx.coroutines.delay(artificialDelayMs)
+            }
+            val modelId = com.azanahmed.cadreprep.core.model.AiPolicyConstants.PRIMARY_MODEL_ID
+            val part1 = "Based on the verified explanation, "
+            val full = "$part1 the correct choice directly satisfies the core concept and rules out the distractors."
+            emit(AiGatewayStreamEvent.Partial(part1, modelId))
+            if (artificialDelayMs > 0L) {
+                kotlinx.coroutines.delay(artificialDelayMs)
+            }
+            emit(AiGatewayStreamEvent.Completed(full, modelId))
+        }
+    }
+
+    override suspend fun generateStudyPlanJson(request: AiJsonGatewayRequest): AiGatewayJsonResult {
+        recordedJsonRequests += request
+        if (artificialDelayMs > 0L) {
+            kotlinx.coroutines.delay(artificialDelayMs)
+        }
+        val queued = if (jsonResponsesQueue.isNotEmpty()) jsonResponsesQueue.removeFirst() else null
+        val resolved = queued ?: defaultPlanJsonResult
+        if (resolved != null) {
+            return resolved.getOrThrow()
+        }
+        return AiGatewayJsonResult(
+            jsonText = """
+                {
+                  "planTitle": "7-Day Focused Prep Plan",
+                  "summary": "Prioritizes active weak topics and clears due mistakes alongside daily practice.",
+                  "dailyMinutesTarget": 45,
+                  "cautionNote": "AI-suggested schedule. Check official authority advertisements for current syllabus updates.",
+                  "days": [
+                    {
+                      "dayNumber": 1,
+                      "dayLabel": "Day 1",
+                      "focusTitle": "Clear Active Mistakes Queue",
+                      "actionType": "REVISE_MISTAKES",
+                      "subjectId": null,
+                      "topicId": null,
+                      "estimatedMinutes": 35,
+                      "recommendedQuestions": 15,
+                      "rationale": "Clearing due wrong answers builds retention before introducing new drills."
+                    },
+                    {
+                      "dayNumber": 2,
+                      "dayLabel": "Day 2",
+                      "focusTitle": "Targeted Subject Practice",
+                      "actionType": "DAILY_CHALLENGE",
+                      "subjectId": null,
+                      "topicId": null,
+                      "estimatedMinutes": 30,
+                      "recommendedQuestions": 10,
+                      "rationale": "Maintain daily consistency across mixed competitive subjects."
+                    },
+                    {
+                      "dayNumber": 3,
+                      "dayLabel": "Day 3",
+                      "focusTitle": "Timed Mock Review",
+                      "actionType": "MOCK_BLUEPRINT",
+                      "subjectId": null,
+                      "topicId": null,
+                      "estimatedMinutes": 45,
+                      "recommendedQuestions": 25,
+                      "rationale": "Test pacing and accuracy under timed simulation."
+                    }
+                  ]
+                }
+            """.trimIndent(),
+            modelId = com.azanahmed.cadreprep.core.model.AiPolicyConstants.PRIMARY_MODEL_ID,
+        )
     }
 }
 
@@ -721,6 +827,40 @@ class TestAppContainer(
             attemptRepository = mockAttemptRepository,
             getRemainingTimeUseCase = getRemainingTimeUseCase,
         )
+
+    override val aiUsageLimiter: AiUsageLimiter =
+        AiUsageLimiter(
+            clock = clock,
+            cooldownMs = 0L,
+        )
+
+    val fakeAiTutorGateway = FakeAiTutorGateway()
+    override val aiTutorGateway: AiTutorGateway = fakeAiTutorGateway
+
+    override val aiTutorRepository: AiTutorRepository =
+        DefaultAiTutorRepository(
+            aiTutorGateway = aiTutorGateway,
+            aiArtifactDao = database.aiArtifactDao(),
+            activeOwnerProvider = activeOwnerProvider,
+            preferencesRepository = preferencesRepository,
+            connectivityMonitor = connectivityMonitor,
+            usageLimiter = aiUsageLimiter,
+            clock = clock,
+            dispatchers = dispatchers,
+            isDebugContentAllowed = isDebugContentAllowed,
+        )
+
+    override val explainQuestionWithAiUseCase: ExplainQuestionWithAiUseCase =
+        ExplainQuestionWithAiUseCase(aiTutorRepository)
+
+    override val generateAiStudyPlanUseCase: GenerateAiStudyPlanUseCase =
+        GenerateAiStudyPlanUseCase(aiTutorRepository)
+
+    override val generateAiStudyMaterialUseCase: GenerateAiStudyMaterialUseCase =
+        GenerateAiStudyMaterialUseCase(aiTutorRepository)
+
+    override val manageSavedAiArtifactsUseCase: ManageSavedAiArtifactsUseCase =
+        ManageSavedAiArtifactsUseCase(aiTutorRepository)
 
     fun close() {
         kotlinx.coroutines.runBlocking {

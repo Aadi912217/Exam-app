@@ -233,6 +233,9 @@ interface OwnerDataDao {
     @Query("UPDATE mock_exam_attempts SET owner_id = :targetOwnerId, updated_at_epoch_ms = :nowEpochMs WHERE owner_id = :sourceOwnerId")
     suspend fun reassignMockAttempts(sourceOwnerId: String, targetOwnerId: String, nowEpochMs: Long): Int
 
+    @Query("UPDATE ai_saved_learning_artifacts SET owner_id = :targetOwnerId, updated_at_epoch_ms = :nowEpochMs WHERE owner_id = :sourceOwnerId")
+    suspend fun reassignAiArtifacts(sourceOwnerId: String, targetOwnerId: String, nowEpochMs: Long): Int
+
     @Query("DELETE FROM bookmarks WHERE owner_id = :ownerId")
     suspend fun deleteBookmarksForOwner(ownerId: String)
 
@@ -257,6 +260,9 @@ interface OwnerDataDao {
     @Query("DELETE FROM practice_sessions WHERE owner_id = :ownerId")
     suspend fun deletePracticeSessionsForOwner(ownerId: String)
 
+    @Query("DELETE FROM ai_saved_learning_artifacts WHERE owner_id = :ownerId")
+    suspend fun deleteAiArtifactsForOwner(ownerId: String)
+
     @Transaction
     suspend fun purgeAllLocalDataForOwner(ownerId: String) {
         deleteBookmarksForOwner(ownerId)
@@ -267,5 +273,6 @@ interface OwnerDataDao {
         deleteAttemptEventsForOwner(ownerId)
         deleteMockAttemptsForOwner(ownerId)
         deletePracticeSessionsForOwner(ownerId)
+        deleteAiArtifactsForOwner(ownerId)
     }
 }

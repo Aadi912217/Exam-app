@@ -1,8 +1,8 @@
 # Technical Architecture Document — CadrePrep
 
-**Document Status:** Phase 4 Implemented (`com.azanahmed.cadreprep`); Phases 5–7 Target Architecture  
-**Current Phase 4 Stack:** Kotlin `2.4.21`, Jetpack Compose, Material 3, Room `2.7.0` (v3, KSP `2.3.14`), DataStore Preferences `1.1.7`, Navigation Compose `2.8.9`, `kotlinx-serialization-json` `1.13.0`, native Compose `Canvas` charts  
-**Full Target Stack (Phases 5–7):** Adds WorkManager, Firebase (Auth, Firestore, App Check, AI Logic), Play Billing, and AdMob
+**Document Status:** Phase 6 Implemented (`com.azanahmed.cadreprep`); Phase 7 Monetization & Admin Target Architecture  
+**Current Phase 6 Stack:** Kotlin `2.4.21`, Jetpack Compose, Material 3, Room `2.7.0` (v5, `38` tables, KSP `2.3.14`), DataStore Preferences `1.1.7`, Navigation Compose `2.8.9`, `kotlinx-serialization-json` `1.13.0`, WorkManager `2.10.1`, OkHttp `4.10.0`, Firebase BoM `35.1.0` (Firestore, Auth, App Check, `firebase-ai`), Credential Manager `1.5.0`, native Compose `Canvas` charts  
+**Remaining Deferred Stack (Phase 7):** Play Billing and Google Mobile Ads (AdMob)
 
 ---
 
@@ -50,28 +50,29 @@ com.azanahmed.cadreprep (namespace & applicationId locked in Phase 1)
 ├── core/
 │   ├── common/              # [Phase 1–4] AppDispatchers, AppClock (SystemAppClock), KarachiTime (Asia/Karachi PKT for minSdk 24+)
 │   ├── data/                # [Phase 1–2] DirectoryRepository interface (backed by RoomCatalogRepository)
-│   ├── database/            # [Phase 2–4] CadrePrepDatabase v3 (31 tables), converters, entities, DAOs, MIGRATION_1_2 & MIGRATION_2_3, repositories, SeedImporter
-│   ├── datastore/           # [Phase 1] PreferencesRepository, DataStorePreferencesRepository
-│   ├── designsystem/        # [Phase 1–4] Theme, Color, Typography, Shapes, reusable M3 components (incl. ProgressIndicatorCard, DailyGoalCard)
-│   ├── di/                  # [Phase 1–4] AppContainer & DefaultAppContainer manual DI (Room, Practice, Mock, Progress, Revision, Analytics, Daily Challenge)
+│   ├── database/            # [Phase 2–6] CadrePrepDatabase v5 (38 tables), converters, entities, DAOs, MIGRATION_1_2..MIGRATION_4_5, repositories, SeedImporter
+│   ├── datastore/           # [Phase 1–6] PreferencesRepository, DataStorePreferencesRepository (incl. AI toggle & consent versioning)
+│   ├── designsystem/        # [Phase 1–6] Theme, Color, Typography, Shapes, reusable M3 components (incl. ProgressIndicatorCard, DailyGoalCard)
+│   ├── di/                  # [Phase 1–6] AppContainer & DefaultAppContainer manual DI (Room, Practice, Mock, Analytics, Account/Sync, Packs, AI Tutor)
 │   ├── domain/              # [Phase 4] UserProgressReducer (2-consecutive-correct mastery), RecordQuestionAttemptUseCase, RebuildUserProgressUseCase
-│   ├── model/               # [Phase 1–4] Taxonomy, Question, Practice, Mock, Progress, Revision, Analytics, Daily Challenge & Preferences models
-│   ├── network/             # [Phase 5] Connectivity monitor, OkHttp downloader, checksum verifier
-│   └── sync/                # [Phase 5] WorkManager workers, idempotent sync orchestrator
+│   ├── firebase/            # [Phase 5–6] FirebaseEnvironment (named Firestore DB), AppCheckInitializer, FirestoreErrorHandler
+│   ├── model/               # [Phase 1–6] Taxonomy, Question, Practice, Mock, Progress, Revision, Analytics, Daily Challenge, Sync/Packs, AiPolicyConstants & Preferences
+│   ├── network/             # [Phase 5] ConnectivityMonitor, OkHttp PackDownloadManager, SHA-256 verification
+│   └── sync/                # [Phase 5] WorkManager SyncWorker, SyncOrchestrator, ActiveOwnerProvider, FirestoreDataSource
 ├── feature/
 │   ├── onboarding/          # [Phase 1–2] 3-step Guest Mode onboarding + Room-backed authority selection
-│   ├── home/                # [Phase 1–4] Live Home Dashboard (Mock/Practice resume, daily goal, progress snapshot, Daily Challenge + PKT streak, recommended practice)
-│   ├── directory/           # [Phase 1–2] Room-backed Directory search/filter + AuthorityDetail + ExamProfileDetail (with Exam-Specific Practice CTA)
-│   ├── settings/            # [Phase 1–2] Theme, Daily Goal, Preferred Exams, Non-Affiliation info
-│   ├── practice/            # [Phase 2–4] PracticeHub, PracticeSetup, PracticeRunner (with Mistake Revision & Daily Challenge support), PracticeResult, Bookmarks, History
-│   ├── mockexam/            # [Phase 3–4] MockHub, CustomMockSetup, MockBriefing, MockRunner, Palette, BigDecimal ScoreMockAttemptUseCase, Review, History
-│   ├── analytics/           # [Phase 4] AnalyticsOverviewScreen, SubjectAnalyticsDetailScreen, Canvas charts, WeakTopicDetector, RecommendPracticeUseCase
-│   ├── revision/            # [Phase 4] MistakesHubScreen, filtering/sorting, 2-consecutive-correct mastery tracking, Retry Mistakes Drills
+│   ├── home/                # [Phase 1–6] Live Home Dashboard (Mock/Practice resume, daily goal, progress, Daily Challenge + streak, recommendations, AI Tutor card)
+│   ├── directory/           # [Phase 1–2] Room-backed Directory search/filter + AuthorityDetail + ExamProfileDetail
+│   ├── settings/            # [Phase 1–6] Theme, Daily Goal, Preferred Exams, Account & Sync, AI Tutor toggle + local artifact purge, Non-Affiliation info
+│   ├── practice/            # [Phase 2–6] PracticeHub, Setup, Runner (with Revision, Daily Challenge & post-reveal AI Tutor), Result, Bookmarks, History
+│   ├── mockexam/            # [Phase 3–6] MockHub, CustomMockSetup, Briefing, MockRunner (AI-free), Palette, BigDecimal Scoring, Review (with AI Tutor), History
+│   ├── analytics/           # [Phase 4–6] AnalyticsOverviewScreen, SubjectAnalyticsDetailScreen, Canvas charts, WeakTopicDetector, RecommendPracticeUseCase
+│   ├── revision/            # [Phase 4–6] MistakesHubScreen, filtering/sorting, 2-consecutive-correct mastery tracking, Retry Mistakes Drills, AI Tutor
 │   ├── dailychallenge/      # [Phase 4] DailyChallengeScreen, RoomDailyChallengeRepository, PKT midnight rollover & consecutive streak engine
-│   ├── packs/               # [Phase 5] Offline exam/subject pack manager, storage usage, updates
-│   ├── account/             # [Phase 5] Google Sign-In (Credential Manager), profile, deletion
-│   └── ai/                  # [Phase 6] AI Tutor sheet, study plan assistant (Firebase.ai)
-└── navigation/              # [Phase 1–4] @Serializable CadrePrepRoutes, TopLevelDestination, CadrePrepAppShell, CadrePrepNavHost
+│   ├── packs/               # [Phase 5] Offline exam/subject pack manager, storage usage, SHA-256 updates, safe removal
+│   ├── account/             # [Phase 5] Google Sign-In (Credential Manager), Guest-to-Google merge, sync diagnostics, re-auth account deletion
+│   └── ai/                  # [Phase 6] AiTutorHub, AiTutorBottomSheet, AiStudyPlanScreen, AiStudyMaterialScreen, AiConsentModal, Policy/Sanitizer/Limiter
+└── navigation/              # [Phase 1–6] @Serializable CadrePrepRoutes, TopLevelDestination, CadrePrepAppShell, CadrePrepNavHost
 ```
 
 ### 2.3 Dependency Injection Strategy
@@ -164,14 +165,14 @@ Adopt **Hybrid Seeded Baseline + Versioned Compressed JSON Packs (`.json.gz`)**:
 
 ---
 
-## 7. Future AI Architecture (Phase 6)
+## 7. Implemented AI Architecture (Phase 6)
 
-- **SDK:** `com.google.firebase:firebase-ai` (`Firebase.ai`) authenticated solely via App Check (zero `GEMINI_API_KEY` embedded in APK or `.env.example`).
-- **Models & Latency Policy:**
+- **SDK & Keyless Setup:** `com.google.firebase:firebase-ai` (`Firebase.ai(app, GenerativeBackend.googleAI())`) authenticated via App Check (`AppCheckInitializer.kt`, installed early in `MainActivity.onCreate()`). Zero `GEMINI_API_KEY` embedded in APK or `.env`.
+- **Models & Latency Policy (`AiPolicyConstants` / `AiModelRouterPolicy`):**
   - Primary: `gemini-4-hydrogen` with `ThinkingLevel.LOW` (`25_000L` timeout).
-  - Automatic Failover: `gemini-3.5-flash-lite` with `ThinkingLevel.MINIMAL` (`35_000L` timeout) on timeout / HTTP 429 / 503 only (never fallback on HTTP 400/403).
-- **Streaming & Structured JSON:** `generateContentStream()` for AI Tutor chat explanations; `Schema.obj(...)` with `responseMimeType = "application/json"` for structured study-plan outputs.
-- **Strict Non-Dependency:** Core practice, mock exams, scoring, analytics, and offline packs have zero runtime dependency on `Firebase.ai`.
+  - Automatic Failover: `gemini-3.5-flash-lite` with `ThinkingLevel.MINIMAL` (`35_000L` timeout) strictly on `TimeoutCancellationException`, `RequestTimeoutException`, or HTTP `502`/`503`/`504`/overload — never failing over on `CancellationException`, HTTP `400`, HTTP `401`/`403` (App Check), or HTTP `429` / `QuotaExceededException`.
+- **Streaming, Structured JSON & Local-Only Artifacts:** `generateContentStream()` / `startChat().sendMessageStream()` for AI Tutor chat and Study Material Notes; `Schema.obj(...)` with `responseMimeType = "application/json"` + `AiResponseValidator` taxonomy checks (max `1` controlled repair retry) for `StudyPlanDraft`. Saved artifacts reside in Room v5 `ai_saved_learning_artifacts` scoped by `owner_id` (excluded from Firestore sync).
+- **Strict Non-Dependency & Exam Integrity:** Core practice, mock exams, scoring, analytics, and offline packs have zero runtime dependency on `Firebase.ai`, and `MockRunnerScreen` strictly excludes all AI entry points.
 
 ---
 

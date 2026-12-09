@@ -25,12 +25,15 @@ import com.azanahmed.cadreprep.feature.mockexam.domain.MockAttemptRepository
 import com.azanahmed.cadreprep.feature.mockexam.domain.MockExamAttempt
 import com.azanahmed.cadreprep.feature.mockexam.domain.RestoreActiveMockAttemptUseCase
 import com.azanahmed.cadreprep.feature.packs.data.ContentPackRepository
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.stateIn
-import kotlinx.coroutines.launch
 
+@OptIn(ExperimentalCoroutinesApi::class)
 class HomeViewModel(
     directoryRepository: DirectoryRepository,
     preferencesRepository: PreferencesRepository,
@@ -46,10 +49,9 @@ class HomeViewModel(
     isDebugContentAllowed: Boolean,
 ) : ViewModel() {
 
-    init {
-        viewModelScope.launch {
-            autoSubmitExpiredAttemptUseCase.sweepExpiredAttempts()
-        }
+    private val initialMockSweepFlow = flow {
+        autoSubmitExpiredAttemptUseCase.sweepExpiredAttempts()
+        emit(Unit)
     }
 
     private val coreFeed = combine(
@@ -68,18 +70,20 @@ class HomeViewModel(
         )
     }
 
-    private val sessionFeed = combine(
-        practiceRepository.observeInProgressSession(),
-        practiceRepository.observeCompletedSessions(),
-        mockAttemptRepository.observeActiveInProgressAttempt(),
-        mockAttemptRepository.observeLatestSubmittedAttempt(),
-    ) { inProgressPractice, completedSessions, activeMock, latestMock ->
-        SessionHomeFeed(
-            inProgressPractice = inProgressPractice,
-            latestCompletedPractice = completedSessions.firstOrNull(),
-            activeMock = activeMock,
-            latestSubmittedMock = latestMock,
-        )
+    private val sessionFeed = initialMockSweepFlow.flatMapLatest {
+        combine(
+            practiceRepository.observeInProgressSession(),
+            practiceRepository.observeCompletedSessions(),
+            mockAttemptRepository.observeActiveInProgressAttempt(),
+            mockAttemptRepository.observeLatestSubmittedAttempt(),
+        ) { inProgressPractice, completedSessions, activeMock, latestMock ->
+            SessionHomeFeed(
+                inProgressPractice = inProgressPractice,
+                latestCompletedPractice = completedSessions.firstOrNull(),
+                activeMock = activeMock,
+                latestSubmittedMock = latestMock,
+            )
+        }
     }
 
     private val phase4Feed = combine(

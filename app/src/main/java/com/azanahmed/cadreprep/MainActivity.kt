@@ -79,6 +79,7 @@ class MainViewModel(
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        com.azanahmed.cadreprep.core.firebase.configureAppCheck(this, intent)
         enableEdgeToEdge()
         val appContainer = (application as CadrePrepApplication).appContainer
         setContent {

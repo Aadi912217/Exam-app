@@ -16,6 +16,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.AutoAwesome
 import androidx.compose.material.icons.outlined.BookmarkAdded
 import androidx.compose.material.icons.outlined.BookmarkBorder
 import androidx.compose.material.icons.outlined.Flag
@@ -25,6 +26,7 @@ import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
@@ -43,6 +45,7 @@ import com.azanahmed.cadreprep.core.designsystem.component.CadrePrepTopBar
 import com.azanahmed.cadreprep.core.designsystem.component.EmptyStateView
 import com.azanahmed.cadreprep.core.designsystem.component.LoadingStateView
 import com.azanahmed.cadreprep.core.designsystem.theme.CadrePrepThemeTokens
+import com.azanahmed.cadreprep.core.model.Question
 import com.azanahmed.cadreprep.feature.mockexam.domain.MockAttemptQuestion
 import com.azanahmed.cadreprep.feature.mockexam.domain.MockPaletteState
 import com.azanahmed.cadreprep.feature.mockexam.domain.MockReviewFilter
@@ -56,6 +59,8 @@ fun MockReviewScreen(
     viewModel: MockReviewViewModel,
     onNavigateBack: () -> Unit,
     modifier: Modifier = Modifier,
+    aiTutorEnabled: Boolean = true,
+    onAskAiTutor: (question: Question, selectedOptionId: String?) -> Unit = { _, _ -> },
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val snackbarHostState = remember { SnackbarHostState() }
@@ -131,8 +136,12 @@ fun MockReviewScreen(
                         items(uiState.filteredQuestions, key = { it.question.questionId }) { item ->
                             MockReviewCard(
                                 item = item,
+                                aiTutorEnabled = aiTutorEnabled,
                                 onToggleBookmark = { viewModel.toggleBookmark(item.question.questionId) },
                                 onReportClick = { viewModel.openReportDialog(item) },
+                                onAskAiClick = {
+                                    onAskAiTutor(item.question, item.answer?.selectedOptionId)
+                                },
                             )
                         }
                     }
@@ -156,8 +165,10 @@ fun MockReviewScreen(
 @Composable
 private fun MockReviewCard(
     item: MockAttemptQuestion,
+    aiTutorEnabled: Boolean,
     onToggleBookmark: () -> Unit,
     onReportClick: () -> Unit,
+    onAskAiClick: () -> Unit,
 ) {
     val selectedId = item.answer?.selectedOptionId
     val isCorrect = selectedId != null && selectedId == item.question.correctOptionId
@@ -322,6 +333,22 @@ private fun MockReviewCard(
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
+                }
+            }
+
+            if (aiTutorEnabled) {
+                OutlinedButton(
+                    onClick = onAskAiClick,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("mock_review_ask_ai_${item.question.questionId}"),
+                ) {
+                    Icon(
+                        imageVector = Icons.Outlined.AutoAwesome,
+                        contentDescription = null,
+                        modifier = Modifier.padding(end = 6.dp),
+                    )
+                    Text("Ask AI Tutor")
                 }
             }
         }

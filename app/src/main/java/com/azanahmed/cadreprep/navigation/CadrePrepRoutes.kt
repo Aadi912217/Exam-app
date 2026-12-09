@@ -99,3 +99,17 @@ data object AccountRoute : CadrePrepRoute
 
 @Serializable
 data object ContentPacksRoute : CadrePrepRoute
+
+@Serializable
+data object AiHubRoute : CadrePrepRoute
+
+@Serializable
+data class AiStudyPlanRoute(
+    val focusSubjectId: String? = null,
+) : CadrePrepRoute
+
+@Serializable
+data class AiStudyMaterialRoute(
+    val subjectId: String? = null,
+    val topicId: String? = null,
+) : CadrePrepRoute

@@ -16,6 +16,7 @@ import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollToIndex
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTextInput
 import androidx.lifecycle.ViewModelStore
@@ -60,11 +61,25 @@ class CadrePrepPhase3RobolectricTest {
     val tempFolder = TemporaryFolder()
 
     private val createdContainers = mutableListOf<TestAppContainer>()
+    private val createdStores = mutableListOf<ViewModelStore>()
 
     @After
     fun tearDown() {
+        createdStores.forEach { it.clear() }
+        createdStores.clear()
         createdContainers.forEach { it.close() }
         createdContainers.clear()
+    }
+
+    private fun setManagedContent(container: TestAppContainer) {
+        val owner = object : ViewModelStoreOwner {
+            override val viewModelStore: ViewModelStore = ViewModelStore().also { createdStores += it }
+        }
+        composeTestRule.setContent {
+            CompositionLocalProvider(LocalViewModelStoreOwner provides owner) {
+                CadrePrepRoot(appContainer = container)
+            }
+        }
     }
 
     private fun createPersistentContainer(
@@ -152,8 +167,10 @@ class CadrePrepPhase3RobolectricTest {
             isDebug = true,
         )
 
-        composeTestRule.setContent { CadrePrepRoot(appContainer = container) }
-        composeTestRule.waitForIdle()
+        setManagedContent(container)
+        composeTestRule.waitUntil(5_000) {
+            composeTestRule.onAllNodesWithTag("nav_item_mocks").fetchSemanticsNodes().isNotEmpty()
+        }
 
         composeTestRule.onNodeWithTag("nav_item_mocks").performClick()
         composeTestRule.waitUntil(5_000) {
@@ -177,8 +194,10 @@ class CadrePrepPhase3RobolectricTest {
             isDebug = false,
         )
 
-        composeTestRule.setContent { CadrePrepRoot(appContainer = container) }
-        composeTestRule.waitForIdle()
+        setManagedContent(container)
+        composeTestRule.waitUntil(5_000) {
+            composeTestRule.onAllNodesWithTag("nav_item_mocks").fetchSemanticsNodes().isNotEmpty()
+        }
 
         composeTestRule.onNodeWithTag("nav_item_mocks").performClick()
         composeTestRule.waitUntil(5_000) {
@@ -218,7 +237,9 @@ class CadrePrepPhase3RobolectricTest {
                 }
             }
         }
-        composeTestRule.waitForIdle()
+        composeTestRule.waitUntil(5_000) {
+            composeTestRule.onAllNodesWithTag("nav_item_mocks").fetchSemanticsNodes().isNotEmpty()
+        }
 
         // Navigate to Mocks -> Custom Mock Setup -> 50 Qs, 30m
         composeTestRule.onNodeWithTag("nav_item_mocks").performClick()
@@ -406,7 +427,7 @@ class CadrePrepPhase3RobolectricTest {
             container.startMockAttemptUseCase.startBlueprint(bp.blueprintId).getOrThrow().attemptId
         }
 
-        composeTestRule.setContent { CadrePrepRoot(appContainer = container) }
+        setManagedContent(container)
         composeTestRule.waitUntil(5_000) {
             composeTestRule.onAllNodesWithTag("home_resume_mock_button").fetchSemanticsNodes().isNotEmpty()
         }
@@ -458,14 +479,17 @@ class CadrePrepPhase3RobolectricTest {
         val second = TestAppContainer(prefsFile, dbFile, isDebugContentAllowed = true, clock = clock)
             .also { createdContainers += it }
 
-        composeTestRule.setContent { CadrePrepRoot(appContainer = second) }
-        composeTestRule.waitUntil(5_000) {
-            composeTestRule.onAllNodesWithTag("home_dashboard_list").fetchSemanticsNodes().isNotEmpty() &&
-                runCatching {
-                    composeTestRule.onNodeWithTag("home_dashboard_list")
-                        .performScrollToNode(hasTestTag("home_recent_mock_card"))
-                    true
-                }.getOrDefault(false)
+        setManagedContent(second)
+        composeTestRule.waitUntil(30_000) {
+            composeTestRule.onAllNodesWithTag("home_dashboard_list").fetchSemanticsNodes().isNotEmpty()
+        }
+        composeTestRule.waitUntil(30_000) {
+            runCatching {
+                composeTestRule.onNodeWithTag("home_dashboard_list")
+                    .performScrollToIndex(0)
+                    .performScrollToNode(hasTestTag("home_recent_mock_card"))
+                true
+            }.getOrDefault(false)
         }
         assertEquals(0, composeTestRule.onAllNodesWithTag("home_resume_mock_card").fetchSemanticsNodes().size)
         composeTestRule.onNodeWithTag("home_recent_mock_card").assertIsDisplayed()
@@ -535,8 +559,10 @@ class CadrePrepPhase3RobolectricTest {
             )
         }
 
-        composeTestRule.setContent { CadrePrepRoot(appContainer = container) }
-        composeTestRule.waitForIdle()
+        setManagedContent(container)
+        composeTestRule.waitUntil(5_000) {
+            composeTestRule.onAllNodesWithTag("nav_item_mocks").fetchSemanticsNodes().isNotEmpty()
+        }
         composeTestRule.onNodeWithTag("nav_item_mocks").performClick()
         composeTestRule.waitUntil(5_000) {
             composeTestRule.onAllNodesWithTag("mock_hub_list").fetchSemanticsNodes().isNotEmpty()

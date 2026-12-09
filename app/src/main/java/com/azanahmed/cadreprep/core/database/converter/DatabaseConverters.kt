@@ -214,4 +214,12 @@ class DatabaseConverters {
     fun toContentPackInstallState(value: String): com.azanahmed.cadreprep.core.model.ContentPackInstallState =
         runCatching { com.azanahmed.cadreprep.core.model.ContentPackInstallState.valueOf(value) }
             .getOrDefault(com.azanahmed.cadreprep.core.model.ContentPackInstallState.AVAILABLE)
+
+    @TypeConverter
+    fun fromAiArtifactType(value: com.azanahmed.cadreprep.core.model.AiArtifactType): String = value.name
+
+    @TypeConverter
+    fun toAiArtifactType(value: String): com.azanahmed.cadreprep.core.model.AiArtifactType =
+        runCatching { com.azanahmed.cadreprep.core.model.AiArtifactType.valueOf(value) }
+            .getOrDefault(com.azanahmed.cadreprep.core.model.AiArtifactType.STUDY_MATERIAL)
 }

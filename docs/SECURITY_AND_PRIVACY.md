@@ -1,7 +1,7 @@
-# Security, Privacy & Google Play Compliance — Project Exam
+# Security, Privacy & Google Play Compliance — CadrePrep
 
-**Document Status:** Phase 0 Baseline (Pending Legal & Stakeholder Review)  
-**Compliance Baseline:** Google Play Developer Program Policies, User Data & Data Safety Policy, Firebase Zero-Trust Architecture
+**Document Status:** Phase 6 Implemented Security Baseline (Pre-Phase 8 Store Audit)  
+**Compliance Baseline:** Google Play Developer Program Policies, User Data & Data Safety Policy, Firebase Zero-Trust & Keyless AI Architecture
 
 ---
 
@@ -39,10 +39,14 @@ To protect candidate privacy and minimize compliance exposure:
    - Use Jetpack **Credential Manager** (`GetSignInWithGoogleOption`) using `R.string.default_web_client_id`.
    - Gate authenticated Firestore listeners cleanly behind non-blank `uid`, tear down listeners inside `withContext(NonCancellable)` on sign-out, and isolate UI state via `key(uid)`.
 3. **Firebase App Check:**
-   - Enforce Firebase App Check (`PlayIntegrityAppCheckProviderFactory` in release builds; `DebugAppCheckProviderFactory` strictly in debug builds) on Firestore, Firebase AI Logic, and any future Cloud Functions / Storage endpoints.
+   - Enforced early in `MainActivity.onCreate()` (`AppCheckInitializer.kt`): `DebugAppCheckProviderFactory` (supporting `FIREBASE_APPCHECK_DEBUG_TOKEN` intent extra persistence) in debug builds; `RecaptchaAppCheckProviderFactory` (if `R.string.recaptcha_site_key` is present) or `PlayIntegrityAppCheckProviderFactory` in release builds.
 4. **No Embedded Secret Keys:**
    - Zero API keys, service-account JSONs, or OAuth client secrets hardcoded in Kotlin source or `strings.xml` beyond public Firebase client config (`google-services.json` / `firebase_applet_config.xml`).
    - Firebase AI Logic (`Firebase.ai`) uses App Check attestation—never embed `GEMINI_API_KEY` in the APK.
+5. **AI Privacy & Exam Safety Guardrails (Phase 6 Implemented):**
+   - `AiConsentModal` requires explicit consent prior to any remote Gemini call; users can toggle AI off in Settings or purge saved local plans/notes anytime.
+   - `AiPrivacySanitizer` redacts email addresses, CNIC patterns, and `+92`/`03` phone numbers from prompts, excludes `uid`/name/email from study-plan telemetry, and blocks `RETIRED`/`ARCHIVED` (and release-blocked development samples) from remote AI requests.
+   - `ai_saved_learning_artifacts` are local-only Room rows never synced to Firestore, and `MockRunnerScreen` strictly blocks all AI interactions during active timed mocks.
 
 ---
 

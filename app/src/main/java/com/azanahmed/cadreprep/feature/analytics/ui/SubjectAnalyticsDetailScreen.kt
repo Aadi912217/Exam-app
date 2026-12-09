@@ -14,9 +14,11 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.MenuBook
 import androidx.compose.material.icons.outlined.PlayArrow
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -48,6 +50,8 @@ fun SubjectAnalyticsDetailScreen(
     onPracticeSubject: (String) -> Unit,
     onPracticeTopic: (subjectId: String, topicId: String) -> Unit,
     modifier: Modifier = Modifier,
+    aiTutorEnabled: Boolean = true,
+    onOpenAiStudyNotes: (subjectId: String, topicId: String) -> Unit = { _, _ -> },
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val detail = uiState.detail
@@ -164,8 +168,12 @@ fun SubjectAnalyticsDetailScreen(
                             TopicAnalyticsCard(
                                 topic = topic,
                                 isWeak = topic.topicId in detail.weakTopicIds,
+                                aiTutorEnabled = aiTutorEnabled,
                                 onPracticeTopic = {
                                     onPracticeTopic(topic.subjectId, topic.topicId)
+                                },
+                                onOpenAiNotes = {
+                                    onOpenAiStudyNotes(topic.subjectId, topic.topicId)
                                 },
                             )
                         }
@@ -180,7 +188,9 @@ fun SubjectAnalyticsDetailScreen(
 private fun TopicAnalyticsCard(
     topic: TopicAnalytics,
     isWeak: Boolean,
+    aiTutorEnabled: Boolean,
     onPracticeTopic: () -> Unit,
+    onOpenAiNotes: () -> Unit,
 ) {
     Card(
         modifier = Modifier
@@ -248,6 +258,22 @@ private fun TopicAnalyticsCard(
                     .testTag("subject_analytics_practice_topic_${topic.topicId}"),
             ) {
                 Text("Practice Topic")
+            }
+
+            if (aiTutorEnabled) {
+                OutlinedButton(
+                    onClick = onOpenAiNotes,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("subject_analytics_ai_notes_${topic.topicId}"),
+                ) {
+                    Icon(
+                        imageVector = Icons.AutoMirrored.Outlined.MenuBook,
+                        contentDescription = null,
+                        modifier = Modifier.padding(end = 6.dp),
+                    )
+                    Text("AI Study Notes")
+                }
             }
         }
     }

@@ -1,7 +1,7 @@
 # Phased Development Roadmap — CadrePrep
 
-**Document Status:** Phase 4 Completed (Phases 0–4 Verified Complete; Ready for Phase 5 Approval)  
-**Rule:** Phases execute sequentially respecting hard technical dependencies. No premature implementation of future-phase features (e.g., monetization or AI before core offline preparation is solid).
+**Document Status:** Phase 6 Complete (Phases 0–6 Complete; Phases 7–8 Upcoming)  
+**Rule:** Phases execute sequentially respecting hard technical dependencies. No premature implementation of future-phase features (e.g., monetization/ads before core offline preparation and AI tutoring are verified).
 
 ---
 
@@ -11,10 +11,10 @@
 - **Phase 2:** Question bank and practice engine *(Completed — Offline Room v1 + 5-mode Practice Engine)*
 - **Phase 3:** Mock examination engine *(Completed — Room v2 + Timed Simulation & `BigDecimal` Scoring)*
 - **Phase 4:** Performance analytics and revision *(Completed — Room v3 + Progress Pipeline, Mistakes & Revision, Canvas Analytics, PKT Daily Challenge)*
-- **Phase 5:** Firebase integration and offline synchronisation *(Pending Approval)*
-- **Phase 6:** AI tutoring and intelligent recommendations
-- **Phase 7:** Administration system and monetization
-- **Phase 8:** Testing, security, privacy and Play Store release
+- **Phase 5:** Firebase integration and offline synchronisation *(Completed — Room v4 + Google Auth, Cloud Sync Outbox, Zero-Trust Firestore Rules, Offline Content Packs)*
+- **Phase 6:** AI tutoring and intelligent recommendations *(Completed — Room v5 + Firebase AI Logic, App Check, Grounded Tutor, Study Plans & Study Material)*
+- **Phase 7:** Administration system and monetization *(Pending)*
+- **Phase 8:** Testing, security, privacy and Play Store release *(Pending)*
 
 ---
 
@@ -83,35 +83,28 @@
 
 ---
 
-## Phase 5: Firebase Integration, Content Packs & Offline Synchronisation
+## Phase 5: Firebase Integration, Content Packs & Offline Synchronisation *(Completed)*
 - **Objectives:** Provision Firebase backend, enable optional Google Sign-In with Local-to-Cloud merge, deploy zero-trust Firestore rules, and ship versioned offline Content Pack downloads via WorkManager.
-- **Features:**
-  - Firebase provisioning (`ProvisionFirebase` for Firestore, Auth Google Sign-In, App Check) + named `R.string.firestore_database_id` integration.
-  - Credential Manager Google Sign-In (`GetSignInWithGoogleOption`), Local-to-Cloud Guest Merge (`AccountMergeUseCase`), multi-account `key(uid)` isolation, and **In-App Account Deletion**.
-  - Versioned `.json.gz` Content Pack Manager (`feature/packs`): browse packs, Wi-Fi-only toggle, WorkManager download, SHA-256 verification, atomic Room upsert preserving user progress, pack updates & delete-to-free-space.
-  - Idempotent `SyncWorker` flushing `pending_sync_ops` (`practiceSessions`, `mockExamAttempts`, `userProgress`, `bookmarks`, `studyGoals`, `dailyChallengeAttempts`, `questionReports`) + Current Affairs staleness filtering.
-- **Dependencies:** Phase 4 complete local UX; human decision on Firebase Storage (Blaze) vs Firebase Hosting/CDN for `.json.gz` pack hosting; Blaze billing verification if Storage is chosen.
-- **Deliverables:** `firebase-blueprint.json`, `firestore.rules`, `firestore.test.js`, `core/network`, `core/sync`, `feature/packs`, `feature/account`.
-- **Technical Risks:** Stale cloud overwriting newer local progress; partial pack import corrupting Room DB; Firestore quota/App Check failures.
-- **Testing Requirements:** Mandatory `node --test firestore.test.js` against local Firestore emulator (port `8085`) covering cross-user isolation & validation; unit tests for deterministic conflict resolution & SHA-256 verification; Robolectric tests for Guest-to-Google merge & WorkManager sync.
-- **Acceptance Criteria:** Guest works seamlessly; Google Sign-In merges local history cleanly; repeated sync is 100% idempotent; downloaded packs work fully in airplane mode; all Firestore rules tests pass.
-- **Explicit Exclusions:** Gemini AI features, Admin CMS web tool, Play Billing/AdMob.
+- **Delivered Features:**
+  - Named Firestore instance (`R.string.firestore_database_id`), Credential Manager Google Sign-In (`GetSignInWithGoogleOption`), owner-scoped isolation (`guest_local` vs `firebase:{uid}`), explicit Guest-to-Google `AccountMergeUseCase`, and re-authenticated `AccountDeletionUseCase`.
+  - Room v4 (`MIGRATION_3_4`, `4.json`, 37 tables) + idempotent `WorkManager` sync outbox (`pending_sync_ops`) + zero-trust `firestore.rules`.
+  - Versioned `.json.gz` Content Pack Manager (`feature/packs`), Spark Hosting `/packs/` distribution, SHA-256 verification, atomic Room upsert preserving progress snapshots, and `tools/pack-compiler/compile_pack.py`.
+- **Actual Deliverables:** `firebase.json`, `firestore.rules`, `firestore.test.js`, `core/firebase`, `core/network`, `core/sync`, `feature/packs`, `feature/account`, `docs/FIREBASE_SETUP.md`, `docs/PHASE_5_IMPLEMENTATION_REPORT.md`.
+- **Verification Results:** `68/68` unit/Robolectric tests, `9/9` Firestore emulator rules tests, `compileReleaseKotlin`, `lintDebug`, release asset isolation, and `compile_pack.py` check passed.
+- **Explicit Exclusions (Preserved):** Gemini AI features, Admin CMS web tool, Play Billing/AdMob.
 
 ---
 
-## Phase 6: AI Tutoring and Intelligent Recommendations
-- **Objectives:** Add strictly optional, App-Check-protected Gemini AI capabilities via Firebase AI Logic (`Firebase.ai`) without degrading offline or core test-prep reliability.
-- **Features:**
-  - Contextual **AI Question Explanation Assistant** ("Ask why Option B is wrong / simplify step") on Practice Feedback & Mock Review screens.
-  - **AI Study-Plan Assistant** generating structured weekly focus recommendations (`Schema.obj(...)` JSON) grounded in the user's real analytics & weak topics.
-  - **AI Study Material Helper** (concise topic revision notes on demand).
-  - Primary `gemini-4-hydrogen` (`ThinkingLevel.LOW`, `25s` timeout) + automatic failover to `gemini-3.5-flash-lite` (`ThinkingLevel.MINIMAL`, `35s` timeout) on transient errors; clear AI disclaimer badge; graceful offline/error states.
-- **Dependencies:** Phase 5 Firebase & App Check provisioning (`"ai_logic"` enabled via `ProvisionFirebase`), Phase 4 Analytics data.
-- **Deliverables:** `feature/ai`, streaming chat sheet, structured study-plan UI, per-user rate-limiting/quota guardrails.
-- **Technical Risks:** HTTP 403 App Check errors on misconfigured builds; tail latency timeouts; runaway token consumption if unthrottled (mitigated by strict prompt bounds, client/server rate limits, and failover timeouts).
-- **Testing Requirements:** Unit tests for failover logic & structured JSON parsing; Robolectric UI tests for `Loading`/`Streaming`/`Error`/offline states.
-- **Acceptance Criteria:** AI assists only when online and explicitly invoked; core app & offline mocks remain 100% functional if AI fails or device is offline; zero `GEMINI_API_KEY` in codebase.
-- **Explicit Exclusions:** Auto-publishing AI-generated questions directly to students; Google Play Billing / AdMob.
+## Phase 6: AI Tutoring and Intelligent Recommendations *(Completed)*
+- **Objectives:** Add strictly optional, App-Check-protected Gemini AI capabilities via Firebase AI Logic (`Firebase.ai`) without degrading offline or core test-prep reliability or active timed mock exam integrity.
+- **Delivered Features:**
+  - Contextual **AI Question Tutor Sheet** (`AiTutorBottomSheet`: quick prompts, bounded 500-char follow-ups, streaming output, cancel, offline/quota/App Check errors) on Practice Immediate Feedback, Practice Results, Submitted Mock Review, and Mistakes Hub — **strictly excluded** from active `MockRunnerScreen`.
+  - **AI Study-Plan Assistant** (`AiStudyPlanScreen`) generating taxonomy-validated `Schema.obj(...)` JSON plans grounded in local analytics & active mistakes without overwriting `dailyQuestionTarget`.
+  - **AI Study Material Helper** (`AiStudyMaterialScreen`) generating topic revision notes (`Structured Notes`, `Step-by-Step Rules`, `Mistakes & Traps`) with prominent temporal caution for Current Affairs topics.
+  - Primary `gemini-4-hydrogen` (`ThinkingLevel.LOW`, `25s` timeout) + automatic failover to `gemini-3.5-flash-lite` (`ThinkingLevel.MINIMAL`, `35s` timeout) strictly on timeouts/5xx (never on 400/401/403/429/cancel), explicit `AiConsentModal`, regex PII redaction, PKT rate limiting (`AiUsageLimiter`), Settings AI toggle + local purge controls, and local-only Room v5 `ai_saved_learning_artifacts`.
+- **Actual Deliverables:** Room v5 (`MIGRATION_4_5`, `5.json`, 38 tables), `AppCheckInitializer.kt`, `feature/ai`, Settings/Home/Practice/Review/Mistakes/Analytics integrations, `docs/AI_TUTOR_SETUP.md`, `docs/PHASE_6_IMPLEMENTATION_REPORT.md`.
+- **Verification Results:** `78` tests (`77` passed offline + `1` `@Ignore`d `FirebaseAiLiveSmokeTest`, `0` failures across 3 consecutive runs), `compileReleaseKotlin`, `lintDebug` (`0` errors), release asset isolation, `9/9` Firestore emulator tests, and `compile_applet` passed.
+- **Explicit Exclusions (Preserved):** Auto-publishing AI-generated questions directly to students; Google Play Billing / AdMob.
 
 ---
 
