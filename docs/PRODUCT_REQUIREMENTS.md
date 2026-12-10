@@ -1,9 +1,9 @@
 # Product Requirements Document (PRD) — CadrePrep
 
-**Document Status:** Phases 1–6 Implemented (Phases 7–8 Upcoming Roadmap)  
+**Document Status:** Phases 1–7B Implemented (Phase 7C Activation & Phase 8 Release Pending Approval)  
 **Commercial Brand:** **CadrePrep** (*"Prepare with purpose."*) — formerly codenamed Project Exam in Phase 0  
 **Development Application ID:** `com.azanahmed.cadreprep`  
-**Target Platform:** Android (Kotlin, Jetpack Compose, Material 3, Offline-First)  
+**Target Platform:** Android (Kotlin, Jetpack Compose, Material 3, Offline-First) + Internal React/Vite Admin CMS (`/admin/`)  
 **Primary Market:** Pakistan (Federal, Provincial, Gilgit-Baltistan, Khyber Pakhtunkhwa)
 
 ---
@@ -164,6 +164,15 @@ Every question entity must support:
 - **Study Material Assistance:** Concise concept summaries and mnemonic aids linked to syllabus topics.
 - **Controlled Question Variation Generation (Internal/Editorial):** Generates candidate practice variations strictly into an editorial `DRAFT` sandbox—**never** auto-published as verified exam content without human SME review.
 - **Hard Guardrails:** AI is strictly optional, requires network connectivity, clearly labels AI-generated responses with a disclaimer, and **never** gates basic practice, mock scoring, submission, or offline operation.
+
+### L. Internal Editorial CMS & Publishing (Phase 7A Implemented)
+- **Independent Admin Web Console (`/admin/`):** Protected by Firebase Auth custom claims (`admin == true` + `adminRole`), completely separated from candidate mobile apps and release APK assets.
+- **Editorial Lifecycle Enforcement:** Enforces `authorUid != reviewerUid` peer verification in Firestore rules, normalized duplicate detection (`SHA-256` + Jaccard similarity), required Current Affairs temporal dates (`effectiveDate`, `publishedAt`, `reviewDueAt`), human review locks on AI-assisted drafts (`aiReviewedByHuman == true`), immutable revision snapshots, and 7-day >= 3 distinct-reporter triage.
+- **Deterministic Offline Compilation:** Validated `VERIFIED + PUBLISHED` items compile via `tools/pack-compiler/compile_pack.py` into SHA-256-verified `.json.gz` bundles with explicit version rollback history.
+
+### M. Membership & Non-Lockout Monetization Architecture (Phase 7B Implemented, Inactive Until Phase 7C)
+- **Permanent Non-Lockout Guarantees:** Core offline study (Practice, Mock Exams, Mistakes & Revision, Analytics, Daily Challenge), AI Tutor, existing free offline packs, and past attempt history remain **100% free and never paywalled**, even if a future Supporter entitlement expires or is revoked.
+- **Settings -> CadrePrep Membership (`MembershipScreen`):** Displays active owner tier (`FREE` vs `SUPPORTER`), billing connection readiness (`DISABLED_PHASE_7B`), server-verification policy disclosures, and future UMP consent readiness without showing fabricated PKR pricing, live purchase prompts, or test/live ads prior to Phase 7C Play Console configuration.
 
 ---
 

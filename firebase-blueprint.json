@@ -291,29 +291,300 @@
       },
       "required": ["userId", "packId", "installedVersion", "installState", "updatedAtEpochMs", "updatedAt"]
     },
+    "UserEntitlement": {
+      "title": "UserEntitlement",
+      "description": "Server-verified user monetization entitlement (Phase 7B). Strictly read-only to client SDKs.",
+      "type": "object",
+      "properties": {
+        "entitlementId": { "type": "string" },
+        "entitlementType": { "type": "string", "enum": ["FREE", "PREMIUM", "EXAM_PACK", "AD_FREE", "AI_MONTHLY_ALLOWANCE"] },
+        "productId": { "type": "string" },
+        "status": { "type": "string", "enum": ["ACTIVE", "EXPIRED", "GRACE_ACTIVE", "REVOKED"] },
+        "verifiedAtEpochMs": { "type": "integer" },
+        "expiresAtEpochMs": { "type": "integer" },
+        "offlineGraceUntilEpochMs": { "type": "integer" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["entitlementId", "entitlementType", "productId", "status", "verifiedAtEpochMs", "updatedAt"]
+    },
+    "UserSubscription": {
+      "title": "UserSubscription",
+      "description": "Server-verified Google Play subscription state (Phase 7B). Strictly read-only to client SDKs.",
+      "type": "object",
+      "properties": {
+        "subscriptionId": { "type": "string" },
+        "productId": { "type": "string" },
+        "purchaseTokenHash": { "type": "string" },
+        "status": { "type": "string", "enum": ["ACTIVE", "CANCELLED", "IN_GRACE_PERIOD", "ON_HOLD", "PAUSED", "EXPIRED"] },
+        "expiryTimeEpochMs": { "type": "integer" },
+        "verifiedAtEpochMs": { "type": "integer" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["subscriptionId", "productId", "status", "verifiedAtEpochMs", "updatedAt"]
+    },
+    "EditorialAuthority": {
+      "title": "EditorialAuthority",
+      "description": "Internal Admin CMS authority configuration record.",
+      "type": "object",
+      "properties": {
+        "authorityId": { "type": "string" },
+        "shortName": { "type": "string" },
+        "fullName": { "type": "string" },
+        "category": { "type": "string" },
+        "classificationLabel": { "type": "string" },
+        "isOfficialCommission": { "type": "boolean" },
+        "summary": { "type": "string" },
+        "verificationNotice": { "type": "string" },
+        "displayOrder": { "type": "integer" },
+        "officialSources": { "type": "array" },
+        "updatedByUid": { "type": "string" },
+        "updatedAtEpochMs": { "type": "integer" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["authorityId", "shortName", "fullName", "category", "isOfficialCommission", "updatedByUid", "updatedAt"]
+    },
+    "EditorialExam": {
+      "title": "EditorialExam",
+      "description": "Internal Admin CMS exam & pattern verification metadata.",
+      "type": "object",
+      "properties": {
+        "examId": { "type": "string" },
+        "authorityId": { "type": "string" },
+        "title": { "type": "string" },
+        "categoryTag": { "type": "string" },
+        "description": { "type": "string" },
+        "patternVerificationStatus": { "type": "string", "enum": ["UNVERIFIED_PENDING_OFFICIAL_SOURCE", "VERIFIED_PUBLIC_PATTERN"] },
+        "officialSourceUrl": { "type": "string" },
+        "updatedByUid": { "type": "string" },
+        "updatedAtEpochMs": { "type": "integer" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["examId", "authorityId", "title", "patternVerificationStatus", "officialSourceUrl", "updatedByUid", "updatedAt"]
+    },
+    "EditorialSubject": {
+      "title": "EditorialSubject",
+      "description": "Internal Admin CMS subject definition.",
+      "type": "object",
+      "properties": {
+        "subjectId": { "type": "string" },
+        "name": { "type": "string" },
+        "description": { "type": "string" },
+        "displayOrder": { "type": "integer" },
+        "supportsTemporalExpiry": { "type": "boolean" },
+        "active": { "type": "boolean" },
+        "updatedByUid": { "type": "string" },
+        "updatedAtEpochMs": { "type": "integer" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["subjectId", "name", "supportsTemporalExpiry", "active", "updatedByUid", "updatedAt"]
+    },
+    "EditorialTopic": {
+      "title": "EditorialTopic",
+      "description": "Internal Admin CMS topic definition scoped to a subjectId.",
+      "type": "object",
+      "properties": {
+        "topicId": { "type": "string" },
+        "subjectId": { "type": "string" },
+        "name": { "type": "string" },
+        "description": { "type": "string" },
+        "displayOrder": { "type": "integer" },
+        "active": { "type": "boolean" },
+        "updatedByUid": { "type": "string" },
+        "updatedAtEpochMs": { "type": "integer" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["topicId", "subjectId", "name", "active", "updatedByUid", "updatedAt"]
+    },
+    "EditorialSyllabus": {
+      "title": "EditorialSyllabus",
+      "description": "Internal Admin CMS syllabus & topic weights record.",
+      "type": "object",
+      "properties": {
+        "syllabusId": { "type": "string" },
+        "examId": { "type": "string" },
+        "title": { "type": "string" },
+        "verificationStatus": { "type": "string", "enum": ["UNVERIFIED_DRAFT", "VERIFIED_OFFICIAL_SYLLABUS"] },
+        "entries": { "type": "array" },
+        "officialSourceUrl": { "type": "string" },
+        "updatedByUid": { "type": "string" },
+        "updatedAtEpochMs": { "type": "integer" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["syllabusId", "examId", "title", "verificationStatus", "entries", "updatedByUid", "updatedAt"]
+    },
+    "EditorialQuestion": {
+      "title": "EditorialQuestion",
+      "description": "Internal Admin CMS MCQ item with independent review separation and source provenance.",
+      "type": "object",
+      "properties": {
+        "questionId": { "type": "string" },
+        "statement": { "type": "string" },
+        "options": { "type": "array" },
+        "correctOptionId": { "type": "string" },
+        "explanation": { "type": "string" },
+        "distractorExplanation": { "type": "string" },
+        "subjectId": { "type": "string" },
+        "topicId": { "type": "string" },
+        "difficulty": { "type": "string", "enum": ["EASY", "MEDIUM", "HARD"] },
+        "language": { "type": "string" },
+        "examMappings": { "type": "array" },
+        "sourceTitle": { "type": "string" },
+        "sourceReference": { "type": "string" },
+        "sourceLocation": { "type": "string" },
+        "verificationStatus": { "type": "string", "enum": ["DRAFT", "UNDER_REVIEW", "VERIFIED", "FLAGGED", "RETIRED"] },
+        "publicationStatus": { "type": "string", "enum": ["UNPUBLISHED", "PUBLISHED", "ARCHIVED"] },
+        "contentVersion": { "type": "integer" },
+        "normalizedStemHash": { "type": "string" },
+        "isAiDraft": { "type": "boolean" },
+        "aiReviewedByHuman": { "type": "boolean" },
+        "isCurrentAffairs": { "type": "boolean" },
+        "effectiveDateEpochMs": { "type": "integer" },
+        "publishedAtEpochMs": { "type": "integer" },
+        "reviewDueAtEpochMs": { "type": "integer" },
+        "packId": { "type": "string" },
+        "authorUid": { "type": "string" },
+        "reviewerUid": { "type": "string" },
+        "updatedByUid": { "type": "string" },
+        "createdAtEpochMs": { "type": "integer" },
+        "updatedAtEpochMs": { "type": "integer" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "questionId",
+        "statement",
+        "options",
+        "correctOptionId",
+        "explanation",
+        "distractorExplanation",
+        "subjectId",
+        "topicId",
+        "difficulty",
+        "language",
+        "examMappings",
+        "sourceTitle",
+        "sourceReference",
+        "verificationStatus",
+        "publicationStatus",
+        "contentVersion",
+        "normalizedStemHash",
+        "isAiDraft",
+        "aiReviewedByHuman",
+        "isCurrentAffairs",
+        "authorUid",
+        "updatedByUid",
+        "createdAtEpochMs",
+        "updatedAtEpochMs",
+        "updatedAt"
+      ]
+    },
+    "EditorialMockBlueprint": {
+      "title": "EditorialMockBlueprint",
+      "description": "Internal Admin CMS mock blueprint definition with independent review separation.",
+      "type": "object",
+      "properties": {
+        "blueprintId": { "type": "string" },
+        "title": { "type": "string" },
+        "description": { "type": "string" },
+        "blueprintType": { "type": "string", "enum": ["OFFICIAL_VERIFIED", "PRACTICE_SIMULATION"] },
+        "verificationStatus": { "type": "string" },
+        "publicationStatus": { "type": "string" },
+        "durationSeconds": { "type": "integer" },
+        "totalQuestions": { "type": "integer" },
+        "sections": { "type": "array" },
+        "sources": { "type": "array" },
+        "contentVersion": { "type": "integer" },
+        "authorUid": { "type": "string" },
+        "reviewerUid": { "type": "string" },
+        "updatedByUid": { "type": "string" },
+        "updatedAtEpochMs": { "type": "integer" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["blueprintId", "title", "blueprintType", "verificationStatus", "publicationStatus", "durationSeconds", "totalQuestions", "sections", "sources", "contentVersion", "authorUid", "updatedByUid", "updatedAt"]
+    },
+    "EditorialQuestionRevision": {
+      "title": "EditorialQuestionRevision",
+      "description": "Immutable editorial revision snapshot for version diffing and audit history.",
+      "type": "object",
+      "properties": {
+        "revisionId": { "type": "string" },
+        "questionId": { "type": "string" },
+        "contentVersion": { "type": "integer" },
+        "action": { "type": "string" },
+        "actorUid": { "type": "string" },
+        "actorRole": { "type": "string" },
+        "summary": { "type": "string" },
+        "snapshot": { "type": "object" },
+        "createdAtEpochMs": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["revisionId", "questionId", "contentVersion", "action", "actorUid", "actorRole", "summary", "snapshot", "createdAtEpochMs", "createdAt"]
+    },
+    "EditorialReportTriage": {
+      "title": "EditorialReportTriage",
+      "description": "Admin moderation disposition per reported question (distinct reporter count & 7-day priority status).",
+      "type": "object",
+      "properties": {
+        "questionId": { "type": "string" },
+        "triageStatus": { "type": "string", "enum": ["OPEN", "UNDER_REVIEW", "FLAGGED", "RESOLVED_CORRECTED", "RETIRED", "DISMISSED"] },
+        "distinctReporterCount": { "type": "integer" },
+        "recent7DayDistinctReporterCount": { "type": "integer" },
+        "priorityThresholdReached": { "type": "boolean" },
+        "thresholdRuleApplied": { "type": "string" },
+        "triagedByUid": { "type": "string" },
+        "notes": { "type": "string" },
+        "updatedAtEpochMs": { "type": "integer" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["questionId", "triageStatus", "distinctReporterCount", "recent7DayDistinctReporterCount", "priorityThresholdReached", "thresholdRuleApplied", "triagedByUid", "notes", "updatedAtEpochMs", "updatedAt"]
+    },
+    "AdminAuditLog": {
+      "title": "AdminAuditLog",
+      "description": "Append-only immutable audit trail for Admin CMS actions and CLI claim provisioning.",
+      "type": "object",
+      "properties": {
+        "logId": { "type": "string" },
+        "actorUid": { "type": "string" },
+        "actorRole": { "type": "string" },
+        "action": { "type": "string" },
+        "targetType": { "type": "string" },
+        "targetId": { "type": "string" },
+        "details": { "type": "string" },
+        "createdAtEpochMs": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["logId", "actorUid", "actorRole", "action", "targetType", "targetId", "details", "createdAtEpochMs", "createdAt"]
+    },
     "PublicContentPack": {
       "title": "PublicContentPack",
-      "description": "Read-only public catalog descriptor for free verified offline packs.",
+      "description": "Public read-only catalog descriptor for free verified offline packs.",
       "type": "object",
       "properties": {
         "packId": { "type": "string" },
         "title": { "type": "string" },
         "description": { "type": "string" },
-        "packType": { "type": "string" },
+        "packType": { "type": "string", "enum": ["QUESTIONS", "MOCK_BLUEPRINTS", "COMBINED"] },
         "isFree": { "type": "boolean" },
         "latestVersion": { "type": "integer" },
         "downloadUrl": { "type": "string" },
         "sha256": { "type": "string" },
         "sizeBytes": { "type": "integer" },
+        "uncompressedSizeBytes": { "type": "integer" },
         "questionCount": { "type": "integer" },
         "blueprintCount": { "type": "integer" },
+        "minAppVersionCode": { "type": "integer" },
+        "schemaVersion": { "type": "integer" },
+        "sourceRevision": { "type": "integer" },
+        "packStatus": { "type": "string", "enum": ["PUBLISHED", "ROLLED_BACK"] },
+        "subjectsCovered": { "type": "array" },
+        "examsCovered": { "type": "array" },
+        "publishedByUid": { "type": "string" },
         "updatedAt": { "type": "string", "format": "date-time" }
       },
-      "required": ["packId", "title", "packType", "isFree", "latestVersion", "downloadUrl", "sha256", "sizeBytes"]
+      "required": ["packId", "title", "packType", "isFree", "latestVersion", "downloadUrl", "sha256", "sizeBytes", "uncompressedSizeBytes", "minAppVersionCode", "schemaVersion", "sourceRevision", "packStatus", "publishedByUid", "updatedAt"]
     },
     "PublicContentVersion": {
       "title": "PublicContentVersion",
-      "description": "Read-only public pack version metadata.",
+      "description": "Immutable public release record for verified content pack versions.",
       "type": "object",
       "properties": {
         "packId": { "type": "string" },
@@ -321,10 +592,16 @@
         "downloadUrl": { "type": "string" },
         "sha256": { "type": "string" },
         "sizeBytes": { "type": "integer" },
+        "uncompressedSizeBytes": { "type": "integer" },
+        "minAppVersionCode": { "type": "integer" },
+        "schemaVersion": { "type": "integer" },
+        "sourceRevision": { "type": "integer" },
+        "packStatus": { "type": "string", "enum": ["PUBLISHED", "ROLLED_BACK"] },
         "changelog": { "type": "string" },
+        "publishedByUid": { "type": "string" },
         "publishedAt": { "type": "string", "format": "date-time" }
       },
-      "required": ["packId", "version", "downloadUrl", "sha256", "sizeBytes", "publishedAt"]
+      "required": ["packId", "version", "downloadUrl", "sha256", "sizeBytes", "uncompressedSizeBytes", "minAppVersionCode", "schemaVersion", "sourceRevision", "packStatus", "publishedByUid", "publishedAt"]
     }
   },
   "firestore": {
@@ -358,11 +635,59 @@
     },
     "/users/{userId}/questionReports/{reportId}": {
       "schema": { "$ref": "#/entities/QuestionReport" },
-      "description": "Private candidate immutable question issue reports."
+      "description": "Private candidate immutable question issue reports (moderator readable via collectionGroup)."
     },
     "/users/{userId}/installedPackStates/{packId}": {
       "schema": { "$ref": "#/entities/InstalledPackState" },
       "description": "Private candidate installed pack states."
+    },
+    "/users/{userId}/entitlements/{entitlementId}": {
+      "schema": { "$ref": "#/entities/UserEntitlement" },
+      "description": "Server-verified candidate entitlements (client read-only; all client writes forbidden)."
+    },
+    "/users/{userId}/subscriptions/{subscriptionId}": {
+      "schema": { "$ref": "#/entities/UserSubscription" },
+      "description": "Server-verified Play Billing subscriptions (client read-only; all client writes forbidden)."
+    },
+    "/editorialAuthorities/{authorityId}": {
+      "schema": { "$ref": "#/entities/EditorialAuthority" },
+      "description": "Internal Admin CMS authority configuration records."
+    },
+    "/editorialExams/{examId}": {
+      "schema": { "$ref": "#/entities/EditorialExam" },
+      "description": "Internal Admin CMS exam & pattern verification records."
+    },
+    "/editorialSubjects/{subjectId}": {
+      "schema": { "$ref": "#/entities/EditorialSubject" },
+      "description": "Internal Admin CMS subject records."
+    },
+    "/editorialTopics/{topicId}": {
+      "schema": { "$ref": "#/entities/EditorialTopic" },
+      "description": "Internal Admin CMS topic records."
+    },
+    "/editorialSyllabi/{syllabusId}": {
+      "schema": { "$ref": "#/entities/EditorialSyllabus" },
+      "description": "Internal Admin CMS exam syllabus weightage records."
+    },
+    "/editorialQuestions/{questionId}": {
+      "schema": { "$ref": "#/entities/EditorialQuestion" },
+      "description": "Internal Admin CMS MCQ lifecycle repository with strict independent review enforcement."
+    },
+    "/editorialMockBlueprints/{blueprintId}": {
+      "schema": { "$ref": "#/entities/EditorialMockBlueprint" },
+      "description": "Internal Admin CMS mock blueprint lifecycle repository."
+    },
+    "/editorialQuestionRevisions/{revisionId}": {
+      "schema": { "$ref": "#/entities/EditorialQuestionRevision" },
+      "description": "Immutable Admin CMS question revision snapshots."
+    },
+    "/editorialReportTriage/{questionId}": {
+      "schema": { "$ref": "#/entities/EditorialReportTriage" },
+      "description": "Admin CMS question report moderation dispositions."
+    },
+    "/adminAuditLogs/{logId}": {
+      "schema": { "$ref": "#/entities/AdminAuditLog" },
+      "description": "Append-only immutable Admin CMS audit log."
     },
     "/contentPacks/{packId}": {
       "schema": { "$ref": "#/entities/PublicContentPack" },
@@ -370,7 +695,7 @@
     },
     "/contentVersions/{versionId}": {
       "schema": { "$ref": "#/entities/PublicContentVersion" },
-      "description": "Public read-only release records for verified content pack versions."
+      "description": "Public read-only immutable release records for verified content pack versions."
     }
   }
 }

@@ -1,7 +1,7 @@
 # Security, Privacy & Google Play Compliance — CadrePrep
 
-**Document Status:** Phase 6 Implemented Security Baseline (Pre-Phase 8 Store Audit)  
-**Compliance Baseline:** Google Play Developer Program Policies, User Data & Data Safety Policy, Firebase Zero-Trust & Keyless AI Architecture
+**Document Status:** Phase 7A & 7B Implemented Security Baseline (Pre-Phase 7C Activation & Phase 8 Store Audit)  
+**Compliance Baseline:** Google Play Developer Program Policies, User Data & Data Safety Policy, Firebase Zero-Trust RBAC & Keyless AI Architecture
 
 ---
 
@@ -31,10 +31,10 @@ To protect candidate privacy and minimize compliance exposure:
 
 ## 3. Authentication, Authorization & Secrets Security
 
-1. **Zero Client-Trusted Roles:**
-   - The client app must **never** write or assert an `isAdmin`, `role`, or `isPremium` claim directly to Firestore.
-   - Editorial/Admin operations require Firebase Auth Custom Claims (`request.auth.token.admin == true`) provisioned solely via privileged server-side Admin SDK scripts.
-   - `subscriptions` entitlements are read-only for clients (`allow write: if false;`) and written exclusively by server-side Google Play Developer API receipt verification.
+1. **Zero Client-Trusted Roles & Entitlements (Phases 7A & 7B Implemented):**
+   - The client app must **never** write or assert `admin`, `adminRole`, or `SUPPORTER` entitlements directly in Firestore or local claims.
+   - Internal Admin CMS access (`/admin/`) requires Firebase Auth Custom Claims (`request.auth.token.admin == true` and `request.auth.token.adminRole in ['SUPER_ADMIN', 'CONTENT_EDITOR', 'CONTENT_REVIEWER', 'REPORT_MODERATOR']`), provisioned solely via privileged Admin SDK CLI scripts (`/scripts/admin/grant-admin.mjs`, `revoke-admin.mjs`, `inspect-admin.mjs`) which revoke refresh tokens and log to `adminAuditLogs`.
+   - Firestore rules strictly block self-approval (`request.auth.uid != existing().authorUid` for `VERIFIED`/`PUBLISHED`), block unreviewed AI drafts (`!isAiDraft || aiReviewedByHuman == true`), and lock `/users/{userId}/entitlements/{id}` and `/users/{userId}/subscriptions/{id}` to owner-read-only (`allow create, update, delete: if false;`), while `EntitlementValidator` discards any cached row lacking `GOOGLE_PLAY_SERVER_VERIFIED`.
 2. **Secure Sign-In Implementation (Phase 5):**
    - Use Jetpack **Credential Manager** (`GetSignInWithGoogleOption`) using `R.string.default_web_client_id`.
    - Gate authenticated Firestore listeners cleanly behind non-blank `uid`, tear down listeners inside `withContext(NonCancellable)` on sign-out, and isolate UI state via `key(uid)`.
@@ -55,10 +55,8 @@ To protect candidate privacy and minimize compliance exposure:
 - **Named Database Enforcement:** Client connects strictly to `R.string.firestore_database_id`.
 - **Per-User Isolation:** Every user-owned document under `/users/{userId}/...` requires:
   `request.auth != null && request.auth.uid == userId` (plus field-level type, string-length, enum, and `timestamp <= request.time` validation).
-- **Public Catalog Protection:** `exams`, `examConfigurations`, `syllabi`, `subjects`, `topics`, `mockExams`, `contentPacks`, `contentVersions`, `dailyChallenges`:
-  - `allow read: if resource.data.publicationStatus == "PUBLISHED";` (or authenticated/App Check verified).
-  - `allow write: if request.auth != null && request.auth.token.admin == true;`
-- **Automated Security Testing Gate:** Every change to `firestore.rules` must be accompanied by passing `@firebase/rules-unit-testing` JS tests (`node --test firestore.test.js`) against the local Firestore emulator before deployment.
+- **Public Pack Catalog & Editorial Isolation (Phase 7A):** `contentPacks` and `contentVersions` are publicly readable while writable only by `CONTENT_REVIEWER` / `SUPER_ADMIN` claims with HTTPS URL & SHA-256 validation (`delete: if false`). All `editorial*` collections, `editorialQuestionRevisions`, `editorialReportTriage`, and `adminAuditLogs` deny unauthenticated or non-admin users completely. `collectionGroup('questionReports')` is readable only by `REPORT_MODERATOR`, `CONTENT_REVIEWER`, and `SUPER_ADMIN` (containing no user email/displayName).
+- **Automated Security Testing Gate:** Every change to `firestore.rules` must be accompanied by passing `@firebase/rules-unit-testing` JS tests (`node --test firestore.test.js`) against the local Firestore emulator (`12/12` passing in Phase 7B).
 
 ---
 
@@ -80,7 +78,7 @@ To protect candidate privacy and minimize compliance exposure:
 | **System Integrity (No DCL)** | Downloadable `contentPacks` contain strictly **passive JSON data**, parsed via Moshi/Kotlinx Serialization—zero `.dex`, `.jar`, `.apk`, or `.so` downloads. | Phase 5 |
 | **Play Metadata** | App title `<= 30` characters, no emojis, no ALL CAPS, no `"Free"`, `"Best"`, `"#1"`, `"Top"`. | Phase 8 |
 | **AI Disclosures** | Phase 6 AI Tutor responses clearly badged as AI-generated educational assistance ("AI explanations can make mistakes; verify against official sources"). Disclose Gemini API data handling tier in Privacy Policy. | Phase 6 / Phase 8 |
-| **Play Billing & Ads** | Transparent subscription renewal terms, price in PKR, cancel instructions via Play Store; zero ads during active exams; AdMob compliant placements only. | Phase 7 / Phase 8 |
+| **Play Billing & Ads** | Client entitlement cache (`Room v6`), read-only Firestore rules, `AdPolicy` assessment-screen block, and `DefaultAdConsentManager` UMP hooks implemented in **Phase 7B (inactive by design)**. Live Play Console SKUs, server receipt verifier, AdMob App ID, and PKR renewal disclosures follow in **Phase 7C / Phase 8**. | Phase 7B (Readiness) -> Phase 7C / Phase 8 |
 
 ---
 

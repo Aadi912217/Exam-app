@@ -263,6 +263,9 @@ interface OwnerDataDao {
     @Query("DELETE FROM ai_saved_learning_artifacts WHERE owner_id = :ownerId")
     suspend fun deleteAiArtifactsForOwner(ownerId: String)
 
+    @Query("DELETE FROM user_entitlements_cache WHERE owner_id = :ownerId")
+    suspend fun deleteEntitlementsForOwner(ownerId: String)
+
     @Transaction
     suspend fun purgeAllLocalDataForOwner(ownerId: String) {
         deleteBookmarksForOwner(ownerId)
@@ -274,5 +277,6 @@ interface OwnerDataDao {
         deleteMockAttemptsForOwner(ownerId)
         deletePracticeSessionsForOwner(ownerId)
         deleteAiArtifactsForOwner(ownerId)
+        deleteEntitlementsForOwner(ownerId)
     }
 }

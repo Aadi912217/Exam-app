@@ -222,4 +222,28 @@ class DatabaseConverters {
     fun toAiArtifactType(value: String): com.azanahmed.cadreprep.core.model.AiArtifactType =
         runCatching { com.azanahmed.cadreprep.core.model.AiArtifactType.valueOf(value) }
             .getOrDefault(com.azanahmed.cadreprep.core.model.AiArtifactType.STUDY_MATERIAL)
+
+    @TypeConverter
+    fun fromEntitlementTier(value: com.azanahmed.cadreprep.core.model.EntitlementTier): String = value.name
+
+    @TypeConverter
+    fun toEntitlementTier(value: String): com.azanahmed.cadreprep.core.model.EntitlementTier =
+        runCatching { com.azanahmed.cadreprep.core.model.EntitlementTier.valueOf(value) }
+            .getOrDefault(com.azanahmed.cadreprep.core.model.EntitlementTier.FREE)
+
+    @TypeConverter
+    fun fromEntitlementStatus(value: com.azanahmed.cadreprep.core.model.EntitlementStatus): String = value.name
+
+    @TypeConverter
+    fun toEntitlementStatus(value: String): com.azanahmed.cadreprep.core.model.EntitlementStatus =
+        runCatching { com.azanahmed.cadreprep.core.model.EntitlementStatus.valueOf(value) }
+            .getOrDefault(com.azanahmed.cadreprep.core.model.EntitlementStatus.UNVERIFIED_PENDING_BACKEND)
+
+    @TypeConverter
+    fun fromVerificationSource(value: com.azanahmed.cadreprep.core.model.VerificationSource): String = value.name
+
+    @TypeConverter
+    fun toVerificationSource(value: String): com.azanahmed.cadreprep.core.model.VerificationSource =
+        runCatching { com.azanahmed.cadreprep.core.model.VerificationSource.valueOf(value) }
+            .getOrDefault(com.azanahmed.cadreprep.core.model.VerificationSource.UNVERIFIED_CLIENT_CLAIM)
 }

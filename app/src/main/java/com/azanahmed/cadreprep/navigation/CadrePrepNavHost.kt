@@ -76,6 +76,8 @@ import com.azanahmed.cadreprep.feature.mockexam.ui.MockHubScreen
 import com.azanahmed.cadreprep.feature.mockexam.ui.MockResultScreen
 import com.azanahmed.cadreprep.feature.mockexam.ui.MockReviewScreen
 import com.azanahmed.cadreprep.feature.mockexam.ui.MockRunnerScreen
+import com.azanahmed.cadreprep.feature.monetization.presentation.MembershipViewModel
+import com.azanahmed.cadreprep.feature.monetization.ui.MembershipScreen
 import com.azanahmed.cadreprep.feature.onboarding.OnboardingScreen
 import com.azanahmed.cadreprep.feature.onboarding.OnboardingViewModel
 import com.azanahmed.cadreprep.feature.packs.presentation.ContentPacksViewModel
@@ -836,6 +838,7 @@ private fun CadrePrepNavHost(
                     accountRepository = appContainer.accountRepository,
                     syncRepository = appContainer.syncRepository,
                     contentPackRepository = appContainer.contentPackRepository,
+                    entitlementRepository = appContainer.entitlementRepository,
                     manageSavedAiArtifactsUseCase = appContainer.manageSavedAiArtifactsUseCase,
                     clock = appContainer.clock,
                 ),
@@ -845,6 +848,23 @@ private fun CadrePrepNavHost(
                 onNavigateBack = { navController.popBackStack() },
                 onOpenAccount = { navController.navigate(AccountRoute) },
                 onOpenContentPacks = { navController.navigate(ContentPacksRoute) },
+                onOpenMembership = { navController.navigate(MembershipRoute) },
+            )
+        }
+
+        composable<MembershipRoute> {
+            val viewModel: MembershipViewModel = viewModel(
+                factory = MembershipViewModel.provideFactory(
+                    accountRepository = appContainer.accountRepository,
+                    entitlementRepository = appContainer.entitlementRepository,
+                    billingGateway = appContainer.billingGateway,
+                    adConsentManager = appContainer.adConsentManager,
+                ),
+            )
+            MembershipScreen(
+                viewModel = viewModel,
+                onNavigateBack = { navController.popBackStack() },
+                onOpenAccount = { navController.navigate(AccountRoute) },
             )
         }
 

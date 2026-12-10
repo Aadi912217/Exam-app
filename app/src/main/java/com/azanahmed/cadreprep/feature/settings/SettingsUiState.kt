@@ -2,6 +2,7 @@ package com.azanahmed.cadreprep.feature.settings
 
 import com.azanahmed.cadreprep.core.model.AccountProfile
 import com.azanahmed.cadreprep.core.model.DailyStudyGoal
+import com.azanahmed.cadreprep.core.model.EntitlementTier
 import com.azanahmed.cadreprep.core.model.SyncStatusSummary
 import com.azanahmed.cadreprep.core.model.ThemeMode
 import com.azanahmed.cadreprep.core.model.UserExamPreference
@@ -13,6 +14,7 @@ data class SettingsUiState(
     val accountProfile: AccountProfile = AccountProfile(),
     val syncStatus: SyncStatusSummary = SyncStatusSummary(),
     val installedPacksCount: Int = 0,
+    val activeEntitlementTier: EntitlementTier = EntitlementTier.FREE,
     val aiTutorEnabled: Boolean = true,
     val aiDataUseConsentAccepted: Boolean = false,
     val savedAiPlansCount: Int = 0,

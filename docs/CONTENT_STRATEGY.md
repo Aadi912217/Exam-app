@@ -1,6 +1,6 @@
 # Content Strategy & Quality Governance — CadrePrep
 
-**Document Status:** Phase 2 Implemented (`catalog_seed_v1.json` + Debug-Only `dev_questions_pack_v1.json`)  
+**Document Status:** Phase 7A Editorial CMS & Deterministic Pack Compiler Implemented (`catalog_seed_v1.json` + `/admin/` + `tools/pack-compiler/compile_pack.py`)  
 **Initial Beta Planning Target:** ~800 carefully reviewed MCQs + complete mock examination blueprints across initial examination categories (quality-gated; never filled with unverified or AI-auto-published content).
 
 ---
@@ -83,8 +83,8 @@ Every published MCQ must pass the following **6-Point Quality Gate**:
 
 ### 5.2 Candidate Error Reporting Loop
 - Users report issues directly from Practice Feedback, Mock Review, or Bookmarks via `questionReports`.
-- **Auto-Quarantine Rule (Future Phase 7 Backend):** If a question accumulates `>= 3` distinct `WRONG_ANSWER` or `OUTDATED_FACT` reports within 7 days, backend automatically transitions it to `FLAGGED` pending editorial review.
-- **Revision History:** Every edit creates an immutable revision audit entry (`previousCorrectOption`, `editorId`, `reason`, `timestamp`) and increments `contentVersion` so devices pulling the next pack update receive the fix cleanly.
+- **Spark-Compatible Triage & Priority Quarantine Rule (Phase 7A Implemented):** `ReportModeration` (`/admin/` + `firestore.rules` `editorialReportTriage`) aggregates `collectionGroup('questionReports')` counts per `questionId`. Whenever a question accumulates `>= 3` distinct reporter UIDs within the trailing `7` days (`CLIENT_ADMIN_7D_3_DISTINCT_REPORTERS`), the console marks `priorityThresholdReached = true` so `REPORT_MODERATOR` or `CONTENT_REVIEWER` staff can immediately transition the question to `FLAGGED` (`UNPUBLISHED`) or `RETIRED` (`ARCHIVED`) without requiring Blaze Cloud Functions.
+- **Revision History:** Every edit/approval/flag/retire action appends an immutable `editorialQuestionRevisions` snapshot (`previous`, `action`, `actorUid`, `actorRole`, `summary`, `createdAt`) and an `adminAuditLogs` entry while incrementing `contentVersion`.
 
 ---
 
@@ -109,15 +109,12 @@ To support realistic practice and multi-exam mocks during the Closed Beta withou
 
 ---
 
-## 7. Future Administration & Bulk Import Workflow (Phase 7)
+## 7. Implemented Administration & Publishing Pipeline (Phase 7A)
 
-1. **Admin Tooling Stack (To Be Finalized in Phase 7):** Lightweight internal Web Admin Dashboard (React/Next.js or Firebase-hosted internal app authenticated via Firebase Auth `admin == true` custom claim + Admin SDK / Cloud Functions).
-2. **Bulk Import Pipeline:**
-   - Upload structured CSV/JSON templates -> automated schema validation (missing explanation, missing source URL, invalid `correctOptionId`, missing Current Affairs `reviewDueAt` -> hard reject).
-   - Automated duplicate detector (exact hash + similarity score warning).
-   - Imported items land in `DRAFT` queue for SME review—never straight to `PUBLISHED`.
-3. **AI-Assisted Authoring Guardrail:** Gemini (`Firebase.ai` / Admin tooling) may assist human editors in drafting distractor ideas, formatting explanations, or generating controlled variations—but **AI output is strictly tagged `aiAssistedDraft = true` in `DRAFT` status and blocked at the Firestore rules/backend level from reaching `PUBLISHED` without explicit human SME sign-off.**
-4. **Pack Compiler:** One-click publish job compiles `PUBLISHED` questions into versioned `.json.gz` `contentPacks`, computes SHA-256 checksums, uploads payload, and updates `contentVersions` metadata.
+1. **Internal Admin Web Console (`/admin/`):** React 19 + TypeScript + Vite internal console authenticated with Firebase Auth custom claims (`admin == true` + `adminRole` in `SUPER_ADMIN | CONTENT_EDITOR | CONTENT_REVIEWER | REPORT_MODERATOR`) provisioned via `/scripts/admin/`.
+2. **Author vs Reviewer Separation & AI Lock:** `firestore.rules` enforces `request.auth.uid != existing().authorUid` when verifying/publishing `editorialQuestions` and `editorialMockBlueprints`, requires `aiReviewedByHuman == true` whenever `isAiDraft == true` moves to `VERIFIED`/`PUBLISHED`, and mandates `effectiveDateEpochMs`, `publishedAtEpochMs`, and `reviewDueAtEpochMs` for Current Affairs items.
+3. **Bulk JSON Import & Duplicate Detection:** Validates schema, foreign keys (`catalogSeed.ts`), citations, and temporal fields, computing normalized stem SHA-256 hashes plus Jaccard similarity warnings (`duplicateDetector.ts`) before landing rows strictly in `DRAFT`.
+4. **Deterministic Pack Compiler (`tools/pack-compiler/compile_pack.py` & CMS Preview):** Validates `packTier == "PRODUCTION"`, `VERIFIED + PUBLISHED` status, foreign keys, and mock blueprint totals; emits `.json.gz` bundles + SHA-256 checksums + `catalog_manifest.json` with overwrite protection (`--force` required) and `--rollback-pack-id` / `--rollback-version` support.
 
 ---
 

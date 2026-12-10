@@ -1,8 +1,8 @@
 # Technical Architecture Document — CadrePrep
 
-**Document Status:** Phase 6 Implemented (`com.azanahmed.cadreprep`); Phase 7 Monetization & Admin Target Architecture  
-**Current Phase 6 Stack:** Kotlin `2.4.21`, Jetpack Compose, Material 3, Room `2.7.0` (v5, `38` tables, KSP `2.3.14`), DataStore Preferences `1.1.7`, Navigation Compose `2.8.9`, `kotlinx-serialization-json` `1.13.0`, WorkManager `2.10.1`, OkHttp `4.10.0`, Firebase BoM `35.1.0` (Firestore, Auth, App Check, `firebase-ai`), Credential Manager `1.5.0`, native Compose `Canvas` charts  
-**Remaining Deferred Stack (Phase 7):** Play Billing and Google Mobile Ads (AdMob)
+**Document Status:** Phase 7A & 7B Implemented (`com.azanahmed.cadreprep`); Phase 7C Live Billing/AdMob Activation Pending Approval  
+**Current Phase 7B Stack:** Kotlin `2.4.21`, Jetpack Compose, Material 3, Room `2.7.0` (v6, `39` tables, KSP `2.3.14`), DataStore Preferences `1.1.7`, Navigation Compose `2.8.9`, `kotlinx-serialization-json` `1.13.0`, WorkManager `2.10.1`, OkHttp `4.10.0`, Firebase BoM `35.1.0` (Firestore, Auth, App Check, `firebase-ai`), Credential Manager `1.5.0`, Play Billing `billing-ktx:7.1.1` (gated off in Phase 7B), native Compose `Canvas` charts + Internal Admin Web CMS (`/admin/`, React `19.0.0`, Vite `6.1.0`, TypeScript `5.7.2`, Firebase JS SDK `11.4.0`) + CLI Custom-Claim Tooling (`/scripts/admin/`) + Python Pack Compiler (`/tools/pack-compiler/`)  
+**Deferred Until Phase 7C Approval:** Live Play Console SKUs, server-side Google Play Developer API receipt verifier, and Google Mobile Ads (`play-services-ads`) / UMP SDK activation
 
 ---
 
@@ -19,9 +19,7 @@ All architectural decisions align strictly with the verified project configurati
 - **Firebase & Identity:** Firebase BoM `35.1.0` (`firebase-firestore`, `firebase-auth`, `firebase-ai`, `firebase-appcheck-recaptcha`, `firebase-appcheck-debug`), Jetpack Credential Manager `1.5.0`, Google Identity (`googleid` `1.1.1`).
 - **Testing:** JUnit `4.13.2`, Robolectric `4.16.1`, Compose UI Test, Coroutines Test.
 - **Analytics Visualization (Phase 4):** Native Jetpack Compose `Canvas` charts (`AnalyticsCharts.kt`) driven directly from Room `AnalyticsSnapshot` aggregates without adding heavyweight external charting dependencies.
-- **Libraries to Evaluate via `dependency-advisor` in Later Phases:**
-  - `androidx.work:work-runtime-ktx` (Phase 5: resilient downloads & background sync).
-  - Google Play Billing (`billing-ktx`) & Google Mobile Ads (`play-services-ads`) (Phase 7: monetization).
+- **Monetization & Compliance Readiness (Phase 7B):** Google Play Billing (`com.android.billingclient:billing-ktx:7.1.1`) compiled behind `PlayBillingGateway(billingFeatureEnabled = false)`. Google Mobile Ads (`play-services-ads`) is deliberately omitted until Phase 7C provides a real AdMob App ID (preventing manifest initialization crashes while enforcing `AdPolicy` and `DefaultAdConsentManager` readiness invariants).
 
 ---
 
@@ -48,22 +46,25 @@ com.azanahmed.cadreprep (namespace & applicationId locked in Phase 1)
 ├── CadrePrepApplication.kt  # Initializes DefaultAppContainer & non-blocking IO SeedImporter warmup
 ├── MainActivity.kt          # Edge-to-edge MainActivity + MainViewModel + CadrePrepRoot
 ├── core/
+│   ├── ads/                 # [Phase 7B] AdPolicy (assessment-screen permanent block, DEFAULT_ADS_ENABLED=false) & DefaultAdConsentManager
+│   ├── billing/             # [Phase 7B] BillingGateway, PlayBillingGateway (disabled by design), EntitlementValidator, RoomEntitlementRepository
 │   ├── common/              # [Phase 1–4] AppDispatchers, AppClock (SystemAppClock), KarachiTime (Asia/Karachi PKT for minSdk 24+)
 │   ├── data/                # [Phase 1–2] DirectoryRepository interface (backed by RoomCatalogRepository)
-│   ├── database/            # [Phase 2–6] CadrePrepDatabase v5 (38 tables), converters, entities, DAOs, MIGRATION_1_2..MIGRATION_4_5, repositories, SeedImporter
+│   ├── database/            # [Phase 2–7B] CadrePrepDatabase v6 (39 tables), converters, entities, DAOs, MIGRATION_1_2..MIGRATION_5_6, SeedImporter
 │   ├── datastore/           # [Phase 1–6] PreferencesRepository, DataStorePreferencesRepository (incl. AI toggle & consent versioning)
 │   ├── designsystem/        # [Phase 1–6] Theme, Color, Typography, Shapes, reusable M3 components (incl. ProgressIndicatorCard, DailyGoalCard)
-│   ├── di/                  # [Phase 1–6] AppContainer & DefaultAppContainer manual DI (Room, Practice, Mock, Analytics, Account/Sync, Packs, AI Tutor)
+│   ├── di/                  # [Phase 1–7B] AppContainer & DefaultAppContainer manual DI (Room, Practice, Mock, Analytics, Account/Sync, Packs, AI Tutor, Billing/Ads)
 │   ├── domain/              # [Phase 4] UserProgressReducer (2-consecutive-correct mastery), RecordQuestionAttemptUseCase, RebuildUserProgressUseCase
 │   ├── firebase/            # [Phase 5–6] FirebaseEnvironment (named Firestore DB), AppCheckInitializer, FirestoreErrorHandler
-│   ├── model/               # [Phase 1–6] Taxonomy, Question, Practice, Mock, Progress, Revision, Analytics, Daily Challenge, Sync/Packs, AiPolicyConstants & Preferences
+│   ├── model/               # [Phase 1–7B] Taxonomy, Question, Practice, Mock, Progress, Revision, Analytics, Daily Challenge, Sync/Packs, AiPolicyConstants, MonetizationModels
 │   ├── network/             # [Phase 5] ConnectivityMonitor, OkHttp PackDownloadManager, SHA-256 verification
-│   └── sync/                # [Phase 5] WorkManager SyncWorker, SyncOrchestrator, ActiveOwnerProvider, FirestoreDataSource
+│   └── sync/                # [Phase 5–7B] WorkManager SyncWorker, SyncOrchestrator, ActiveOwnerProvider, FirestoreDataSource (incl. read-only fetchUserEntitlements)
 ├── feature/
 │   ├── onboarding/          # [Phase 1–2] 3-step Guest Mode onboarding + Room-backed authority selection
 │   ├── home/                # [Phase 1–6] Live Home Dashboard (Mock/Practice resume, daily goal, progress, Daily Challenge + streak, recommendations, AI Tutor card)
 │   ├── directory/           # [Phase 1–2] Room-backed Directory search/filter + AuthorityDetail + ExamProfileDetail
-│   ├── settings/            # [Phase 1–6] Theme, Daily Goal, Preferred Exams, Account & Sync, AI Tutor toggle + local artifact purge, Non-Affiliation info
+│   ├── settings/            # [Phase 1–7B] Theme, Daily Goal, Preferred Exams, Account & Sync, Membership & Support link, AI Tutor toggle + purge, Non-Affiliation info
+│   ├── monetization/        # [Phase 7B] MembershipScreen, MembershipViewModel, MembershipUiState (preview catalog, grace/non-lockout status)
 │   ├── practice/            # [Phase 2–6] PracticeHub, Setup, Runner (with Revision, Daily Challenge & post-reveal AI Tutor), Result, Bookmarks, History
 │   ├── mockexam/            # [Phase 3–6] MockHub, CustomMockSetup, Briefing, MockRunner (AI-free), Palette, BigDecimal Scoring, Review (with AI Tutor), History
 │   ├── analytics/           # [Phase 4–6] AnalyticsOverviewScreen, SubjectAnalyticsDetailScreen, Canvas charts, WeakTopicDetector, RecommendPracticeUseCase
@@ -72,7 +73,7 @@ com.azanahmed.cadreprep (namespace & applicationId locked in Phase 1)
 │   ├── packs/               # [Phase 5] Offline exam/subject pack manager, storage usage, SHA-256 updates, safe removal
 │   ├── account/             # [Phase 5] Google Sign-In (Credential Manager), Guest-to-Google merge, sync diagnostics, re-auth account deletion
 │   └── ai/                  # [Phase 6] AiTutorHub, AiTutorBottomSheet, AiStudyPlanScreen, AiStudyMaterialScreen, AiConsentModal, Policy/Sanitizer/Limiter
-└── navigation/              # [Phase 1–6] @Serializable CadrePrepRoutes, TopLevelDestination, CadrePrepAppShell, CadrePrepNavHost
+└── navigation/              # [Phase 1–7B] @Serializable CadrePrepRoutes (incl. MembershipRoute), TopLevelDestination, CadrePrepAppShell, CadrePrepNavHost
 ```
 
 ### 2.3 Dependency Injection Strategy
@@ -173,6 +174,19 @@ Adopt **Hybrid Seeded Baseline + Versioned Compressed JSON Packs (`.json.gz`)**:
   - Automatic Failover: `gemini-3.5-flash-lite` with `ThinkingLevel.MINIMAL` (`35_000L` timeout) strictly on `TimeoutCancellationException`, `RequestTimeoutException`, or HTTP `502`/`503`/`504`/overload — never failing over on `CancellationException`, HTTP `400`, HTTP `401`/`403` (App Check), or HTTP `429` / `QuotaExceededException`.
 - **Streaming, Structured JSON & Local-Only Artifacts:** `generateContentStream()` / `startChat().sendMessageStream()` for AI Tutor chat and Study Material Notes; `Schema.obj(...)` with `responseMimeType = "application/json"` + `AiResponseValidator` taxonomy checks (max `1` controlled repair retry) for `StudyPlanDraft`. Saved artifacts reside in Room v5 `ai_saved_learning_artifacts` scoped by `owner_id` (excluded from Firestore sync).
 - **Strict Non-Dependency & Exam Integrity:** Core practice, mock exams, scoring, analytics, and offline packs have zero runtime dependency on `Firebase.ai`, and `MockRunnerScreen` strictly excludes all AI entry points.
+
+---
+
+## 8. Implemented Phase 7A & 7B Architecture
+
+### 8.1 Phase 7A — Internal Admin Console, CLI RBAC & Pack Compiler
+- **Admin Web Console (`/admin/`):** Separate React 19 + TypeScript + Vite SPA authenticating against the same Firebase project + named Firestore database (`R.string.firestore_database_id` / `VITE_FIREBASE_FIRESTORE_DATABASE_ID`) and enforcing custom claims `{ admin: true, adminRole }`. Never bundled into the Android APK (`mergeReleaseAssets` verified).
+- **CLI Claim Provisioning (`/scripts/admin/`):** `grant-admin.mjs`, `revoke-admin.mjs`, `inspect-admin.mjs` (via `firebase-admin` SDK) assign/revoke `admin` + `adminRole`, revoke refresh tokens on role changes, and append audit records to `adminAuditLogs`.
+- **Pack Compiler (`/tools/pack-compiler/compile_pack.py`):** Compiles validated `VERIFIED + PUBLISHED` editorial exports into deterministic gzipped JSON bundles under `hosting/public/packs/`, prevents accidental overwrites of published versions, and tracks rollback history in `catalog_manifest.json`.
+
+### 8.2 Phase 7B — Android Entitlement Cache, Billing & Ad Readiness (Disabled by Design)
+- **Server-Verified Entitlement Cache (Room v6 `user_entitlements_cache`):** `EntitlementValidator.evaluate()` accepts **only** records marked `isVerifiedServerRecord = true` and `verificationSource = GOOGLE_PLAY_SERVER_VERIFIED`, ignores client-originated claims (`ignoredUnverifiedCount`), and caps offline grace windows at `MAX_OFFLINE_GRACE_MS = 7 days` from `lastVerifiedAtEpochMs`.
+- **Disabled-by-Design Billing & Ad Gates:** `PlayBillingGateway(billingFeatureEnabled = false)` exposes preview product definitions without opening live billing flows, and `AdPolicy.DEFAULT_ADS_ENABLED = false` + `DefaultAdConsentManager` guarantee zero ad SDK calls while permanently blocking all `isAssessmentScreen` placements (`PRACTICE_RUNNER`, `MOCK_RUNNER`, `DAILY_CHALLENGE_RUNNER`, `EXAM_RESULT_SCORING`, `MISTAKES_REVIEW`).
 
 ---
 

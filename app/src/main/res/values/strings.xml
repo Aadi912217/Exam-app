@@ -36,4 +36,6 @@
     <string name="ai_disabled_message">AI Study Assistant is turned off in Settings. You can re-enable it anytime under AI Study Assistant settings.</string>
     <string name="ai_consent_title">AI Study Assistant Data Notice</string>
     <string name="ai_consent_summary">Before sending a prompt to Gemini via Firebase AI Logic, review what CadrePrep shares: only the current question context, your typed follow-up (max 500 characters), or minimized subject/topic study summaries. CadrePrep never sends your name, email, Google UID, CNIC, or raw attempt logs.</string>
+    <string name="membership_title">Membership &amp; Plans (Preview)</string>
+    <string name="membership_subtitle">Permanent free access, entitlement status &amp; Phase 7B readiness</string>
 </resources>

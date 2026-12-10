@@ -53,6 +53,18 @@ data class RemotePublicPackDescriptor(
     val blueprintCount: Int,
 )
 
+data class RemoteEntitlementDto(
+    val entitlementId: String,
+    val productId: String,
+    val tier: String,
+    val status: String,
+    val verificationSource: String,
+    val expiresAtEpochMs: Long? = null,
+    val offlineGraceUntilEpochMs: Long? = null,
+    val verifiedAtEpochMs: Long = 0L,
+    val updatedAtEpochMs: Long = 0L,
+)
+
 data class RemotePullSnapshot(
     val preferences: SyncPreferencePayload? = null,
     val bookmarks: List<SyncBookmarkPayload> = emptyList(),
@@ -88,6 +100,8 @@ interface RemoteSyncGateway {
     suspend fun deleteAllUserCloudData(uid: String): Result<Unit>
 
     suspend fun fetchPublicContentPacks(): Result<List<RemotePublicPackDescriptor>>
+
+    suspend fun fetchUserEntitlements(uid: String): Result<List<RemoteEntitlementDto>>
 }
 
 class FirestoreRemoteSyncGateway(
@@ -774,6 +788,51 @@ class FirestoreRemoteSyncGateway(
                 exception = e,
                 operationType = OperationType.LIST,
                 path = "contentPacks",
+                auth = firebaseEnvironment.firebaseAuth,
+            )
+            Result.failure(IllegalStateException(classified.friendlyMessage, e))
+        }
+    }
+
+    override suspend fun fetchUserEntitlements(uid: String): Result<List<RemoteEntitlementDto>> {
+        val db = requireAuthorizedFirestore(uid)
+            ?: return Result.failure(IllegalStateException("Authenticated Firestore session unavailable."))
+        return try {
+            val snaps = db.collection("users").document(uid)
+                .collection("entitlements")
+                .get(Source.SERVER)
+                .await()
+            val list = snaps.documents.mapNotNull { doc ->
+                val d = doc.getData(DocumentSnapshot.ServerTimestampBehavior.ESTIMATE) ?: return@mapNotNull null
+                val entitlementId = (d["entitlementId"] as? String) ?: doc.id
+                val productId = (d["productId"] as? String) ?: return@mapNotNull null
+                val tier = (d["tier"] as? String)
+                    ?: (d["entitlementType"] as? String)
+                    ?: "FREE"
+                val status = (d["status"] as? String) ?: "UNVERIFIED_PENDING_BACKEND"
+                val verificationSource = (d["verificationSource"] as? String) ?: "UNVERIFIED_CLIENT_CLAIM"
+                val updatedAtMs = d.asLong("updatedAtEpochMs", 0L)
+                val verifiedAtMs = d.asLong("verifiedAtEpochMs", updatedAtMs)
+                RemoteEntitlementDto(
+                    entitlementId = entitlementId,
+                    productId = productId,
+                    tier = tier,
+                    status = status,
+                    verificationSource = verificationSource,
+                    expiresAtEpochMs = (d["expiresAtEpochMs"] as? Number)?.toLong(),
+                    offlineGraceUntilEpochMs = (d["offlineGraceUntilEpochMs"] as? Number)?.toLong(),
+                    verifiedAtEpochMs = verifiedAtMs,
+                    updatedAtEpochMs = updatedAtMs,
+                )
+            }
+            Result.success(list)
+        } catch (ce: CancellationException) {
+            throw ce
+        } catch (e: Exception) {
+            val classified = FirestoreErrorHandler.handleFirestoreError(
+                exception = e,
+                operationType = OperationType.LIST,
+                path = "users/$uid/entitlements",
                 auth = firebaseEnvironment.firebaseAuth,
             )
             Result.failure(IllegalStateException(classified.friendlyMessage, e))

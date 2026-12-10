@@ -1,11 +1,18 @@
 package com.azanahmed.cadreprep
 
+import android.app.Activity
 import android.content.Context
 import androidx.datastore.core.handlers.ReplaceFileCorruptionHandler
 import androidx.datastore.preferences.core.PreferenceDataStoreFactory
 import androidx.datastore.preferences.core.emptyPreferences
 import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
+import com.azanahmed.cadreprep.core.ads.AdConsentManager
+import com.azanahmed.cadreprep.core.ads.DefaultAdConsentManager
+import com.azanahmed.cadreprep.core.billing.BillingGateway
+import com.azanahmed.cadreprep.core.billing.BillingGatewayState
+import com.azanahmed.cadreprep.core.billing.EntitlementRepository
+import com.azanahmed.cadreprep.core.billing.RoomEntitlementRepository
 import com.azanahmed.cadreprep.core.common.AppClock
 import com.azanahmed.cadreprep.core.common.AppDispatchers
 import com.azanahmed.cadreprep.core.data.DirectoryRepository
@@ -34,6 +41,7 @@ import com.azanahmed.cadreprep.core.model.SyncOperationType
 import com.azanahmed.cadreprep.core.network.ConnectivityMonitor
 import com.azanahmed.cadreprep.core.sync.ActiveOwnerProvider
 import com.azanahmed.cadreprep.core.sync.PushOpResult
+import com.azanahmed.cadreprep.core.sync.RemoteEntitlementDto
 import com.azanahmed.cadreprep.core.sync.RemoteInstalledPackStateDto
 import com.azanahmed.cadreprep.core.sync.RemotePublicPackDescriptor
 import com.azanahmed.cadreprep.core.sync.RemotePullSnapshot
@@ -205,6 +213,7 @@ class FakeRemoteSyncGateway(
         val dailyChallenges: MutableMap<String, SyncDailyChallengePayload> = linkedMapOf(),
         val questionReports: MutableMap<String, SyncQuestionReportPayload> = linkedMapOf(),
         val packStates: MutableMap<String, RemoteInstalledPackStateDto> = linkedMapOf(),
+        val entitlements: MutableMap<String, RemoteEntitlementDto> = linkedMapOf(),
     )
 
     val bucketsByUid = linkedMapOf<String, UserCloudBucket>()
@@ -322,6 +331,23 @@ class FakeRemoteSyncGateway(
 
     override suspend fun fetchPublicContentPacks(): Result<List<RemotePublicPackDescriptor>> =
         Result.success(publicPacks)
+
+    override suspend fun fetchUserEntitlements(uid: String): Result<List<RemoteEntitlementDto>> =
+        Result.success(bucket(uid).entitlements.values.toList())
+}
+
+class FakeBillingGateway(
+    override val isBillingEnabled: Boolean = false,
+) : BillingGateway {
+    private val _state = MutableStateFlow(BillingGatewayState(billingFeatureEnabled = isBillingEnabled))
+    override val state: StateFlow<BillingGatewayState> = _state.asStateFlow()
+
+    override suspend fun initializeAndRefreshCatalog() = Unit
+
+    override suspend fun launchPurchaseFlow(activity: Activity, productId: String): Result<Unit> =
+        Result.failure(IllegalStateException("Purchases are inactive in Phase 7B."))
+
+    override suspend fun queryPendingPurchases(): Result<Unit> = Result.success(Unit)
 }
 
 class FakePackCatalogDataSource : ContentPackCatalogDataSource {
@@ -861,6 +887,22 @@ class TestAppContainer(
 
     override val manageSavedAiArtifactsUseCase: ManageSavedAiArtifactsUseCase =
         ManageSavedAiArtifactsUseCase(aiTutorRepository)
+
+    val fakeBillingGateway = FakeBillingGateway(isBillingEnabled = false)
+    override val billingGateway: BillingGateway = fakeBillingGateway
+
+    override val entitlementRepository: EntitlementRepository =
+        RoomEntitlementRepository(
+            database = database,
+            entitlementDao = database.entitlementDao(),
+            activeOwnerProvider = activeOwnerProvider,
+            remoteSyncGateway = remoteSyncGateway,
+            dispatchers = dispatchers,
+            clock = clock,
+        )
+
+    override val adConsentManager: AdConsentManager =
+        DefaultAdConsentManager(adsFeatureEnabled = false)
 
     fun close() {
         kotlinx.coroutines.runBlocking {

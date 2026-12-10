@@ -1,6 +1,6 @@
 # Database Design Specification — CadrePrep
 
-**Document Status:** Phase 6 Live Room v5 Schema (`CadrePrepDatabase`, `38` Tables, `1.json`..`5.json` Exported) & Live Phase 5 Firestore Cloud Layer  
+**Document Status:** Phase 7B Live Room v6 Schema (`CadrePrepDatabase`, `39` Tables, `1.json`..`6.json` Exported) & Phase 7A/7B Firestore Cloud Layer  
 **Scope:** Local Room SQLite Schema (Offline Source of Truth), Cloud Firestore Schema (Named Database `R.string.firestore_database_id`), DataStore Preferences, and Sync Ownership
 
 ---
@@ -8,13 +8,14 @@
 ## 1. Architectural Principles
 
 1. **Dual-Layer Design (Room + Firestore):**
-   - **Room (SQLite) — Live at `CadrePrepDatabase` v5 (`38` tables, non-destructive `MIGRATION_1_2` through `MIGRATION_4_5`, `identityHash = 136459bf6d0053204b649d4420879116`):**
+   - **Room (SQLite) — Live at `CadrePrepDatabase` v6 (`39` tables, non-destructive `MIGRATION_1_2` through `MIGRATION_5_6`, `identityHash = 3f064b5adfaef0ea8be3e63a347b0441`):**
      - *Phase 2 (`version = 1`, `1.json`, 20 tables):* Catalog taxonomy (`examination_authorities`, `authority_sources`, `exams`, `exam_focus_areas`, `subjects`, `topics`, `exam_configurations`, `syllabi`, `syllabus_entries`), normalized question bank (`questions`, `question_options`, `question_exam_links`), practice state & answers (`practice_sessions`, `practice_session_subject_filters`, `practice_session_questions`, `practice_answers`), candidate interactions (`bookmarks`, `question_reports_outbox` / `question_reports`), and seed/pack audit metadata (`seed_metadata`, `installed_content_metadata`).
      - *Phase 3 (`version = 2`, `2.json`, +7 tables):* Mock blueprints & immutable attempt snapshots (`mock_blueprints`, `mock_blueprint_sources`, `mock_sections`, `mock_exam_attempts`, `mock_attempt_sections`, `mock_attempt_questions`, `mock_attempt_answers`).
      - *Phase 4 (`version = 3`, `3.json`, +4 tables & `practice_sessions.challenge_date_key`):* Immutable chronological attempt ledger (`question_attempt_events`), reduced per-question mastery & revision state (`user_progress`), PKT daily challenge headers (`daily_challenges`), and deterministic daily challenge question lists (`daily_challenge_questions`).
      - *Phase 5 (`version = 4`, `4.json`, +6 tables & multi-owner scoping):* Owner-isolated workspaces (`local_account_profiles`, `account_preferences`, `pending_sync_ops`, `sync_state`, `content_packs`, `question_snapshots`), with `owner_id` scoping (`guest_local` vs `firebase:{uid}`) across user tables.
      - *Phase 6 (`version = 5`, `5.json`, +1 local-only table):* Saved AI study plans & topic study notes (`ai_saved_learning_artifacts`, `idx_asla_owner_type_updated`) scoped by `owner_id` — strictly local to Room and excluded from `pending_sync_ops` / Firestore sync.
-   - **Cloud Firestore (Phase 5 Live):** Stores user account/sync state under `/users/{userId}/...`, lightweight published `contentPacks`/`contentVersions`, and candidate-submitted `questionReports` on the named database (`R.string.firestore_database_id`).
+     - *Phase 7B (`version = 6`, `6.json`, +1 local entitlement cache table):* Read-only server-verified entitlement cache (`user_entitlements_cache`, PK `(owner_id, entitlement_id)`, indexes `idx_uec_owner` & `idx_uec_owner_status`) synced downward from Firestore `/users/{userId}/entitlements` (or `/subscriptions`) and purged by `OwnerDataDao.deleteEntitlementsForOwner(ownerId)`.
+   - **Cloud Firestore (Phase 5–7B):** Stores user account/sync state under `/users/{userId}/...`, owner-read-only `/users/{userId}/entitlements/{id}` & `/subscriptions/{id}`, Admin CMS editorial collections (`editorialAuthorities`, `editorialExams`, `editorialSubjects`, `editorialTopics`, `editorialSyllabi`, `editorialQuestions`, `editorialMockBlueprints`, `editorialQuestionRevisions`, `editorialReportTriage`, `adminAuditLogs`), lightweight published `contentPacks`/`contentVersions`, and candidate-submitted `questionReports` on the named database (`R.string.firestore_database_id`).
    - **Why `questions` are NOT fetched 1-by-1 from Firestore by mobile clients:** Storing 800–20,000 MCQs as individual Firestore reads per user install would multiply read billing linearly. Instead, `questions` live in Firestore/Admin CMS as the **authoring/publishing source of truth**, are compiled into versioned `.json.gz` `contentPacks`, and are imported atomically into Room on the client.
 2. **Firestore Type-Safety & Rules Parity Conventions:**
    - All Firestore writes use `FieldValue.serverTimestamp()` for server audit timestamps (`createdAt`, `updatedAt`) alongside `clientUpdatedAtEpochMs` for offline conflict resolution.
@@ -30,11 +31,11 @@
 ### 2.1 Ownership Domains
 | Domain | Entities | Primary Owner / Writer | Client Read/Write Access |
 |---|---|---|---|
-| **Published Catalog & Content** | `exams`, `examConfigurations`, `syllabi`, `subjects`, `topics`, `mockExams`, `contentPacks`, `contentVersions`, `dailyChallenges` | Editorial / Admin Backend (`admin == true` claim) | Public Read (`PUBLISHED` only); **Admin-only Write** |
-| **Authoring Question Bank (Backend)** | `questions` | Editorial / Admin Backend | **Not directly queried by student app at scale**; delivered via `contentPacks` into Room `questions` table |
-| **User-Scoped Sync Data** | `users`, `bookmarks`, `practiceSessions`, `mockExamAttempts`, `userProgress`, `studyGoals`, `dailyChallengeAttempts` | Owning Authenticated User (`request.auth.uid == userId`) | Owner Read/Write (strict schema validation); Guest stored locally in Room under `"guest"` until sign-in merge |
-| **User Feedback** | `questionReports` | Owning User (Create) / Admin (Triage) | Authenticated User Create/Read-Own; Admin Read/Update status |
-| **Commercial Entitlements** | `subscriptions` | Backend Billing Verifier (Cloud Function / Admin SDK) | Owner Read-Only (`uid`); **Server-only Write** (zero client writes!) |
+| **Published Catalog & Content** | `contentPacks`, `contentVersions` (published descriptors), `/packs/*.json.gz` | `CONTENT_REVIEWER` / `SUPER_ADMIN` (`admin == true`) | Public Read; **Reviewer/SuperAdmin-only Write** (`delete: if false`) |
+| **Editorial CMS Collections (Phase 7A)** | `editorialAuthorities`, `editorialExams`, `editorialSubjects`, `editorialTopics`, `editorialSyllabi`, `editorialQuestions`, `editorialMockBlueprints`, `editorialQuestionRevisions`, `editorialReportTriage`, `adminAuditLogs` | Admin Console Users (`admin == true` + RBAC `adminRole`) | **Admin-only Read/Write** with `authorUid != reviewerUid` peer-review gate, immutable revisions & audit logs, and AI human-review locks |
+| **User-Scoped Sync Data** | `users`, `preferences`, `bookmarks`, `attemptEvents`, `practiceSessions`, `mockAttempts`, `dailyChallenges`, `installedPackStates` | Owning Authenticated User (`request.auth.uid == userId`) | Owner Read/Write (strict schema validation); Guest stored locally in Room under `guest_local` until sign-in merge |
+| **User Feedback** | `/users/{userId}/questionReports/{reportId}` (+ `collectionGroup` for moderators) | Owning User (Create) / Moderator (`editorialReportTriage`) | Owner Create/Read/Delete-Own (immutable update); Moderator/Reviewer `collectionGroup('questionReports')` read + triage write |
+| **Commercial Entitlements (Phase 7B)** | `/users/{userId}/entitlements/{id}` & `/users/{userId}/subscriptions/{id}` | Backend Billing Verifier (Admin SDK in Phase 7C) | Owner Read-Only (`uid`); **Client `create, update, delete: if false`** (`user_entitlements_cache` locally in Room v6) |
 
 ### 2.2 Core Entity Relationships
 - `exams` (1) ── (1..N) `examConfigurations` (one exam can have versioned or tier-specific official patterns).
@@ -239,17 +240,18 @@
   - `sha256Checksum: String`
   - `releaseNotes: String`, `publishedAt: Timestamp?`
 
-### 3.18 `subscriptions`
-- **Firestore Path:** `/users/{userId}/subscriptions/{subscriptionId}` (or `/subscriptions/{subscriptionId}` scoped by `userId`) | **Room Table:** `entitlements_cache`
-- **Fields:**
-  - `subscriptionId: String`, `userId: String`
-  - `productType: String` (`"MONTHLY_SUB"`, `"QUARTERLY_SUB"`, `"EXAM_PACK_UNLOCK"`)
-  - `productId: String` (Google Play Billing SKU), `entitledExamPackIds: List<String>`
-  - `status: String` (`"ACTIVE"`, `"GRACE_PERIOD"`, `"EXPIRED"`, `"REVOKED"`)
-  - `purchaseTokenHash: String` (server-side verification reference; never raw insecure client trust)
-  - `startsAtEpochMs: Long`, `expiresAtEpochMs: Long?`, `autoRenewing: Boolean`
-  - `verifiedAt: Timestamp?`
-- **Security Rule:** `allow read: if request.auth.uid == userId; allow write: if false;` — ONLY backend Play Billing verification service writes entitlements.
+### 3.18 `entitlements` & `subscriptions` (Phase 7B Implemented Rules + Room v6 `user_entitlements_cache`)
+- **Firestore Paths:** `/users/{userId}/entitlements/{entitlementId}` and `/users/{userId}/subscriptions/{subscriptionId}` | **Room Table (v6):** `user_entitlements_cache`
+- **Room `user_entitlements_cache` Fields:**
+  - `owner_id` + `entitlement_id` (composite PK)
+  - `product_id: String` (Play SKU when activated in Phase 7C)
+  - `tier: String` (`"FREE"` | `"SUPPORTER"`)
+  - `status: String` (`"ACTIVE"` | `"GRACE_PERIOD"` | `"EXPIRED"` | `"REVOKED"` | `"UNVERIFIED_PENDING_BACKEND"`)
+  - `verification_source: String` (`"LOCAL_FREE_BASELINE"` | `"GOOGLE_PLAY_SERVER_VERIFIED"` | `"UNVERIFIED_CLIENT_CLAIM"`)
+  - `expires_at_epoch_ms: Long?`, `grace_until_epoch_ms: Long?`, `last_verified_at_epoch_ms: Long`
+  - `is_verified_server_record: Boolean`, `updated_at_epoch_ms: Long`
+- **Indexes:** `idx_uec_owner (owner_id)`, `idx_uec_owner_status (owner_id, status)`
+- **Firestore Security Rule:** `allow get, list: if isOwner(userId); allow create, update, delete: if false;` — client apps can never forge or modify entitlements. Note: `firebase.json` & `firestore.indexes.json` also define `collectionGroup` `questionReports` descending `createdAtEpochMs` + editorial listing indexes.
 
 ---
 

@@ -24,6 +24,36 @@ service cloud.firestore {
       return isSignedIn() && request.auth.uid == userId;
     }
 
+    function isAdminClaim() {
+      return isSignedIn() &&
+        request.auth.token.admin == true &&
+        request.auth.token.adminRole in [
+          'SUPER_ADMIN',
+          'CONTENT_EDITOR',
+          'CONTENT_REVIEWER',
+          'REPORT_MODERATOR'
+        ];
+    }
+
+    function isSuperAdmin() {
+      return isAdminClaim() && request.auth.token.adminRole == 'SUPER_ADMIN';
+    }
+
+    function isEditorOrAbove() {
+      return isAdminClaim() &&
+        request.auth.token.adminRole in ['SUPER_ADMIN', 'CONTENT_EDITOR', 'CONTENT_REVIEWER'];
+    }
+
+    function isReviewerOrSuper() {
+      return isAdminClaim() &&
+        request.auth.token.adminRole in ['SUPER_ADMIN', 'CONTENT_REVIEWER'];
+    }
+
+    function isModeratorOrReviewer() {
+      return isAdminClaim() &&
+        request.auth.token.adminRole in ['SUPER_ADMIN', 'REPORT_MODERATOR', 'CONTENT_REVIEWER'];
+    }
+
     function isValidId(id) {
       return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
     }
@@ -34,6 +64,14 @@ service cloud.firestore {
 
     function isValidDateKey(dateKey) {
       return dateKey is string && dateKey.size() == 10 && dateKey.matches('^\\d{4}-\\d{2}-\\d{2}$');
+    }
+
+    function isValidSha256(digest) {
+      return digest is string && digest.size() == 64 && digest.matches('^[0-9a-f]{64}$');
+    }
+
+    function isValidHttpsUrl(url, maxLen) {
+      return url is string && url.size() >= 10 && url.size() <= maxLen && url.matches('^https://.+');
     }
 
     function isValidServerTimestamp(ts) {
@@ -47,6 +85,10 @@ service cloud.firestore {
     function isValidOptionalInt(data, key, minVal) {
       return !(key in data) || (data[key] is int && data[key] >= minVal);
     }
+
+    // -------------------------------------------------------------------------
+    // Phase 5 User Sync & Candidate Data Validation Helpers
+    // -------------------------------------------------------------------------
 
     function isValidUserProfile(data, userId) {
       return data.userId == userId &&
@@ -212,7 +254,215 @@ service cloud.firestore {
         isValidServerTimestamp(data.updatedAt);
     }
 
-    // Authenticated user profile & private subcollections
+    // -------------------------------------------------------------------------
+    // Phase 7A Editorial CMS Validation Helpers
+    // -------------------------------------------------------------------------
+
+    function isValidEditorialAuthority(data, authorityId) {
+      return data.authorityId == authorityId &&
+        data.shortName is string && data.shortName.size() >= 1 && data.shortName.size() <= 64 &&
+        data.fullName is string && data.fullName.size() >= 2 && data.fullName.size() <= 200 &&
+        data.category is string && data.category.size() >= 1 && data.category.size() <= 64 &&
+        data.classificationLabel is string && data.classificationLabel.size() >= 1 && data.classificationLabel.size() <= 120 &&
+        data.isOfficialCommission is bool &&
+        data.summary is string && data.summary.size() >= 5 && data.summary.size() <= 2000 &&
+        data.verificationNotice is string && data.verificationNotice.size() >= 2 && data.verificationNotice.size() <= 500 &&
+        data.displayOrder is int && data.displayOrder >= 0 &&
+        data.officialSources is list && data.officialSources.size() <= 10 &&
+        data.updatedByUid == request.auth.uid &&
+        data.updatedAtEpochMs is int && data.updatedAtEpochMs >= 0 &&
+        isValidServerTimestamp(data.updatedAt);
+    }
+
+    function isValidEditorialExam(data, examId) {
+      return data.examId == examId &&
+        data.authorityId is string && data.authorityId.size() >= 1 && data.authorityId.size() <= 64 &&
+        data.title is string && data.title.size() >= 2 && data.title.size() <= 200 &&
+        data.categoryTag is string && data.categoryTag.size() >= 1 && data.categoryTag.size() <= 120 &&
+        data.description is string && data.description.size() >= 5 && data.description.size() <= 2000 &&
+        data.patternVerificationStatus in ['UNVERIFIED_PENDING_OFFICIAL_SOURCE', 'VERIFIED_PUBLIC_PATTERN'] &&
+        isValidHttpsUrl(data.officialSourceUrl, 512) &&
+        isValidOptionalInt(data, 'totalQuestionsPattern', 1) &&
+        isValidOptionalInt(data, 'durationMinutesPattern', 1) &&
+        isValidOptionalString(data, 'negativeMarkingRule', 300) &&
+        isValidOptionalString(data, 'patternSourceReference', 500) &&
+        data.updatedByUid == request.auth.uid &&
+        data.updatedAtEpochMs is int && data.updatedAtEpochMs >= 0 &&
+        isValidServerTimestamp(data.updatedAt);
+    }
+
+    function isValidEditorialSubject(data, subjectId) {
+      return data.subjectId == subjectId &&
+        data.name is string && data.name.size() >= 2 && data.name.size() <= 120 &&
+        data.description is string && data.description.size() <= 1000 &&
+        data.displayOrder is int && data.displayOrder >= 0 &&
+        data.supportsTemporalExpiry is bool &&
+        data.active is bool &&
+        data.updatedByUid == request.auth.uid &&
+        data.updatedAtEpochMs is int && data.updatedAtEpochMs >= 0 &&
+        isValidServerTimestamp(data.updatedAt);
+    }
+
+    function isValidEditorialTopic(data, topicId) {
+      return data.topicId == topicId &&
+        data.subjectId is string && data.subjectId.size() >= 1 && data.subjectId.size() <= 64 &&
+        data.name is string && data.name.size() >= 2 && data.name.size() <= 120 &&
+        data.description is string && data.description.size() <= 1000 &&
+        data.displayOrder is int && data.displayOrder >= 0 &&
+        data.active is bool &&
+        data.updatedByUid == request.auth.uid &&
+        data.updatedAtEpochMs is int && data.updatedAtEpochMs >= 0 &&
+        isValidServerTimestamp(data.updatedAt);
+    }
+
+    function isValidEditorialSyllabus(data, syllabusId) {
+      return data.syllabusId == syllabusId &&
+        data.examId is string && data.examId.size() >= 1 && data.examId.size() <= 128 &&
+        data.title is string && data.title.size() >= 2 && data.title.size() <= 200 &&
+        data.verificationStatus in ['UNVERIFIED_DRAFT', 'VERIFIED_OFFICIAL_SYLLABUS'] &&
+        data.entries is list && data.entries.size() <= 50 &&
+        isValidOptionalString(data, 'officialSourceUrl', 512) &&
+        data.updatedByUid == request.auth.uid &&
+        data.updatedAtEpochMs is int && data.updatedAtEpochMs >= 0 &&
+        isValidServerTimestamp(data.updatedAt);
+    }
+
+    function isValidEditorialQuestion(data, questionId) {
+      return data.questionId == questionId &&
+        data.statement is string && data.statement.size() >= 5 && data.statement.size() <= 2000 &&
+        data.options is list && data.options.size() == 4 &&
+        data.correctOptionId is string && data.correctOptionId.size() >= 1 && data.correctOptionId.size() <= 32 &&
+        data.explanation is string && data.explanation.size() >= 5 && data.explanation.size() <= 4000 &&
+        data.distractorExplanation is string && data.distractorExplanation.size() >= 5 && data.distractorExplanation.size() <= 4000 &&
+        data.subjectId is string && data.subjectId.size() >= 1 && data.subjectId.size() <= 64 &&
+        data.topicId is string && data.topicId.size() >= 1 && data.topicId.size() <= 64 &&
+        data.difficulty in ['EASY', 'MEDIUM', 'HARD'] &&
+        data.language is string && data.language.size() >= 2 && data.language.size() <= 16 &&
+        data.examMappings is list && data.examMappings.size() <= 20 &&
+        data.sourceTitle is string && data.sourceTitle.size() >= 1 && data.sourceTitle.size() <= 300 &&
+        data.sourceReference is string && data.sourceReference.size() >= 1 && data.sourceReference.size() <= 500 &&
+        isValidOptionalString(data, 'sourceLocation', 300) &&
+        data.verificationStatus in ['DRAFT', 'UNDER_REVIEW', 'VERIFIED', 'FLAGGED', 'RETIRED'] &&
+        data.publicationStatus in ['UNPUBLISHED', 'PUBLISHED', 'ARCHIVED'] &&
+        data.contentVersion is int && data.contentVersion >= 1 &&
+        isValidSha256(data.normalizedStemHash) &&
+        data.isAiDraft is bool &&
+        data.aiReviewedByHuman is bool &&
+        data.isCurrentAffairs is bool &&
+        (!data.isCurrentAffairs || (
+          data.effectiveDateEpochMs is int &&
+          data.publishedAtEpochMs is int &&
+          data.reviewDueAtEpochMs is int
+        )) &&
+        (!data.isAiDraft || !(data.verificationStatus == 'VERIFIED' || data.publicationStatus == 'PUBLISHED') || data.aiReviewedByHuman == true) &&
+        isValidOptionalString(data, 'packId', 128) &&
+        data.authorUid is string && data.authorUid.size() >= 1 && data.authorUid.size() <= 128 &&
+        isValidOptionalString(data, 'reviewerUid', 128) &&
+        data.updatedByUid == request.auth.uid &&
+        data.createdAtEpochMs is int && data.createdAtEpochMs >= 0 &&
+        data.updatedAtEpochMs is int && data.updatedAtEpochMs >= 0 &&
+        isValidServerTimestamp(data.updatedAt);
+    }
+
+    function isValidEditorialBlueprint(data, blueprintId) {
+      return data.blueprintId == blueprintId &&
+        data.title is string && data.title.size() >= 2 && data.title.size() <= 200 &&
+        data.description is string && data.description.size() >= 2 && data.description.size() <= 2000 &&
+        data.blueprintType in ['OFFICIAL_VERIFIED', 'PRACTICE_SIMULATION'] &&
+        data.verificationStatus in ['DRAFT', 'UNDER_REVIEW', 'VERIFIED', 'VERIFIED_PUBLIC_PATTERN', 'PRACTICE_SIMULATION'] &&
+        data.publicationStatus in ['UNPUBLISHED', 'PUBLISHED', 'ARCHIVED'] &&
+        data.durationSeconds is int && data.durationSeconds > 0 &&
+        data.totalQuestions is int && data.totalQuestions > 0 &&
+        data.sections is list && data.sections.size() >= 1 && data.sections.size() <= 20 &&
+        data.sources is list && data.sources.size() <= 20 &&
+        data.contentVersion is int && data.contentVersion >= 1 &&
+        data.authorUid is string && data.authorUid.size() >= 1 && data.authorUid.size() <= 128 &&
+        data.updatedByUid == request.auth.uid &&
+        data.updatedAtEpochMs is int && data.updatedAtEpochMs >= 0 &&
+        isValidServerTimestamp(data.updatedAt);
+    }
+
+    function isValidQuestionRevision(data, revisionId) {
+      return data.revisionId == revisionId &&
+        data.questionId is string && data.questionId.size() >= 1 && data.questionId.size() <= 128 &&
+        data.contentVersion is int && data.contentVersion >= 1 &&
+        data.action in ['CREATED', 'EDITED', 'SUBMITTED_FOR_REVIEW', 'APPROVED', 'REJECTED', 'PUBLISHED', 'FLAGGED', 'RETIRED', 'RESTORED'] &&
+        data.actorUid == request.auth.uid &&
+        data.actorRole == request.auth.token.adminRole &&
+        data.summary is string && data.summary.size() >= 1 && data.summary.size() <= 1000 &&
+        data.snapshot is map &&
+        data.createdAtEpochMs is int && data.createdAtEpochMs >= 0 &&
+        isValidServerTimestamp(data.createdAt);
+    }
+
+    function isValidEditorialReportTriage(data, questionId) {
+      return data.questionId == questionId &&
+        data.triageStatus in ['OPEN', 'UNDER_REVIEW', 'FLAGGED', 'RESOLVED_CORRECTED', 'RETIRED', 'DISMISSED'] &&
+        data.distinctReporterCount is int && data.distinctReporterCount >= 0 &&
+        data.recent7DayDistinctReporterCount is int && data.recent7DayDistinctReporterCount >= 0 &&
+        data.priorityThresholdReached is bool &&
+        data.thresholdRuleApplied == 'CLIENT_ADMIN_7D_3_DISTINCT_REPORTERS' &&
+        data.triagedByUid == request.auth.uid &&
+        data.notes is string && data.notes.size() <= 1000 &&
+        data.updatedAtEpochMs is int && data.updatedAtEpochMs >= 0 &&
+        isValidServerTimestamp(data.updatedAt);
+    }
+
+    function isValidPublicPackDescriptor(data, packId) {
+      return data.packId == packId &&
+        data.title is string && data.title.size() >= 2 && data.title.size() <= 200 &&
+        data.description is string && data.description.size() <= 2000 &&
+        data.packType in ['QUESTIONS', 'MOCK_BLUEPRINTS', 'COMBINED'] &&
+        data.isFree == true &&
+        data.latestVersion is int && data.latestVersion >= 1 &&
+        isValidHttpsUrl(data.downloadUrl, 512) &&
+        isValidSha256(data.sha256) &&
+        data.sizeBytes is int && data.sizeBytes > 0 &&
+        data.uncompressedSizeBytes is int && data.uncompressedSizeBytes > 0 &&
+        data.questionCount is int && data.questionCount >= 0 &&
+        data.blueprintCount is int && data.blueprintCount >= 0 &&
+        data.minAppVersionCode is int && data.minAppVersionCode >= 1 &&
+        data.schemaVersion is int && data.schemaVersion >= 1 &&
+        data.sourceRevision is int && data.sourceRevision >= 1 &&
+        data.packStatus in ['PUBLISHED', 'ROLLED_BACK'] &&
+        data.subjectsCovered is list && data.subjectsCovered.size() <= 50 &&
+        data.examsCovered is list && data.examsCovered.size() <= 50 &&
+        data.publishedByUid == request.auth.uid &&
+        isValidServerTimestamp(data.updatedAt);
+    }
+
+    function isValidPublicContentVersion(data, versionId) {
+      return data.packId is string && data.packId.size() >= 1 && data.packId.size() <= 128 &&
+        versionId == (data.packId + '_v' + string(data.version)) &&
+        data.version is int && data.version >= 1 &&
+        isValidHttpsUrl(data.downloadUrl, 512) &&
+        isValidSha256(data.sha256) &&
+        data.sizeBytes is int && data.sizeBytes > 0 &&
+        data.uncompressedSizeBytes is int && data.uncompressedSizeBytes > 0 &&
+        data.minAppVersionCode is int && data.minAppVersionCode >= 1 &&
+        data.schemaVersion is int && data.schemaVersion >= 1 &&
+        data.sourceRevision is int && data.sourceRevision >= 1 &&
+        data.packStatus in ['PUBLISHED', 'ROLLED_BACK'] &&
+        data.changelog is string && data.changelog.size() <= 2000 &&
+        data.publishedByUid == request.auth.uid &&
+        isValidServerTimestamp(data.publishedAt);
+    }
+
+    function isValidAdminAuditLog(data, logId) {
+      return data.logId == logId &&
+        data.actorUid == request.auth.uid &&
+        data.actorRole == request.auth.token.adminRole &&
+        data.action is string && data.action.size() >= 1 && data.action.size() <= 80 &&
+        data.targetType is string && data.targetType.size() >= 1 && data.targetType.size() <= 64 &&
+        data.targetId is string && data.targetId.size() >= 1 && data.targetId.size() <= 128 &&
+        data.details is string && data.details.size() <= 1000 &&
+        data.createdAtEpochMs is int && data.createdAtEpochMs >= 0 &&
+        isValidServerTimestamp(data.createdAt);
+    }
+
+    // -------------------------------------------------------------------------
+    // Authenticated User Profile, Private Sync Subcollections & Phase 7B Entitlements
+    // -------------------------------------------------------------------------
     match /users/{userId} {
       allow get, list: if isOwner(userId);
 
@@ -651,17 +901,182 @@ service cloud.firestore {
 
         allow delete: if isValidId(userId) && isValidId(packId) && isOwner(userId);
       }
+
+      // Phase 7B Server-Verified Entitlements & Subscriptions:
+      // Readable by the owner only; ALL client-side writes are strictly forbidden.
+      match /entitlements/{entitlementId} {
+        allow get, list: if isOwner(userId);
+        allow create, update, delete: if false;
+      }
+
+      match /subscriptions/{subscriptionId} {
+        allow get, list: if isOwner(userId);
+        allow create, update, delete: if false;
+      }
     }
 
-    // Public read-only catalog descriptors for free verified offline packs
+    // Moderator/Reviewer collectionGroup read access for user questionReports (contains no email/name PII)
+    match /{path=**}/questionReports/{reportId} {
+      allow get, list: if isModeratorOrReviewer();
+    }
+
+    // -------------------------------------------------------------------------
+    // Phase 7A Internal Admin CMS Editorial Collections
+    // -------------------------------------------------------------------------
+
+    match /editorialAuthorities/{authorityId} {
+      allow get, list: if isAdminClaim();
+      allow create, update: if isValidId(authorityId) &&
+        isEditorOrAbove() &&
+        isValidEditorialAuthority(incoming(), authorityId);
+      allow delete: if false;
+    }
+
+    match /editorialExams/{examId} {
+      allow get, list: if isAdminClaim();
+      allow create, update: if isValidId(examId) &&
+        isEditorOrAbove() &&
+        isValidEditorialExam(incoming(), examId);
+      allow delete: if false;
+    }
+
+    match /editorialSubjects/{subjectId} {
+      allow get, list: if isAdminClaim();
+      allow create, update: if isValidId(subjectId) &&
+        isEditorOrAbove() &&
+        isValidEditorialSubject(incoming(), subjectId);
+      allow delete: if false;
+    }
+
+    match /editorialTopics/{topicId} {
+      allow get, list: if isAdminClaim();
+      allow create, update: if isValidId(topicId) &&
+        isEditorOrAbove() &&
+        isValidEditorialTopic(incoming(), topicId);
+      allow delete: if false;
+    }
+
+    match /editorialSyllabi/{syllabusId} {
+      allow get, list: if isAdminClaim();
+      allow create, update: if isValidId(syllabusId) &&
+        isEditorOrAbove() &&
+        isValidEditorialSyllabus(incoming(), syllabusId);
+      allow delete: if false;
+    }
+
+    match /editorialQuestions/{questionId} {
+      allow get, list: if isAdminClaim();
+
+      // Editors & reviewers can create initial DRAFT or UNDER_REVIEW questions only
+      allow create: if isValidId(questionId) &&
+        isEditorOrAbove() &&
+        incoming().authorUid == request.auth.uid &&
+        incoming().verificationStatus in ['DRAFT', 'UNDER_REVIEW'] &&
+        incoming().publicationStatus == 'UNPUBLISHED' &&
+        isValidEditorialQuestion(incoming(), questionId);
+
+      // Update gates strictly separate authoring vs independent review vs moderation
+      allow update: if isValidId(questionId) &&
+        isAdminClaim() &&
+        incoming().questionId == existing().questionId &&
+        incoming().authorUid == existing().authorUid &&
+        incoming().createdAtEpochMs == existing().createdAtEpochMs &&
+        isValidEditorialQuestion(incoming(), questionId) && (
+          // Authoring/editing: keep or move to DRAFT/UNDER_REVIEW without self-verifying
+          (isEditorOrAbove() &&
+            incoming().verificationStatus in ['DRAFT', 'UNDER_REVIEW'] &&
+            incoming().publicationStatus == 'UNPUBLISHED') ||
+          // Independent reviewer verification/publication: authorUid CANNOT approve own question
+          (isReviewerOrSuper() &&
+            request.auth.uid != existing().authorUid &&
+            'reviewerUid' in incoming() &&
+            incoming().reviewerUid == request.auth.uid &&
+            'reviewedAtEpochMs' in incoming() &&
+            incoming().reviewedAtEpochMs is int &&
+            incoming().verificationStatus == 'VERIFIED' &&
+            incoming().publicationStatus in ['UNPUBLISHED', 'PUBLISHED']) ||
+          // Moderation/retire actions: flag or retire without deleting audit history
+          (isModeratorOrReviewer() &&
+            incoming().verificationStatus in ['FLAGGED', 'RETIRED'] &&
+            incoming().publicationStatus in ['UNPUBLISHED', 'ARCHIVED'])
+        );
+
+      allow delete: if false;
+    }
+
+    match /editorialMockBlueprints/{blueprintId} {
+      allow get, list: if isAdminClaim();
+
+      allow create: if isValidId(blueprintId) &&
+        isEditorOrAbove() &&
+        incoming().authorUid == request.auth.uid &&
+        incoming().verificationStatus in ['DRAFT', 'UNDER_REVIEW'] &&
+        incoming().publicationStatus == 'UNPUBLISHED' &&
+        isValidEditorialBlueprint(incoming(), blueprintId);
+
+      allow update: if isValidId(blueprintId) &&
+        isAdminClaim() &&
+        incoming().blueprintId == existing().blueprintId &&
+        incoming().authorUid == existing().authorUid &&
+        isValidEditorialBlueprint(incoming(), blueprintId) && (
+          (isEditorOrAbove() &&
+            incoming().verificationStatus in ['DRAFT', 'UNDER_REVIEW'] &&
+            incoming().publicationStatus == 'UNPUBLISHED') ||
+          (isReviewerOrSuper() &&
+            request.auth.uid != existing().authorUid &&
+            'reviewerUid' in incoming() &&
+            incoming().reviewerUid == request.auth.uid &&
+            incoming().verificationStatus in ['VERIFIED', 'VERIFIED_PUBLIC_PATTERN', 'PRACTICE_SIMULATION'] &&
+            incoming().publicationStatus in ['UNPUBLISHED', 'PUBLISHED', 'ARCHIVED'])
+        );
+
+      allow delete: if false;
+    }
+
+    // Immutable question revision history snapshots
+    match /editorialQuestionRevisions/{revisionId} {
+      allow get, list: if isAdminClaim();
+      allow create: if isValidCompositeId(revisionId) &&
+        isAdminClaim() &&
+        isValidQuestionRevision(incoming(), revisionId);
+      allow update, delete: if false;
+    }
+
+    // Report triage tracking per question (admin calculation & moderator disposition)
+    match /editorialReportTriage/{questionId} {
+      allow get, list: if isAdminClaim();
+      allow create, update: if isValidId(questionId) &&
+        isModeratorOrReviewer() &&
+        isValidEditorialReportTriage(incoming(), questionId);
+      allow delete: if false;
+    }
+
+    // Immutable append-only admin audit log
+    match /adminAuditLogs/{logId} {
+      allow get, list: if isAdminClaim();
+      allow create: if isValidCompositeId(logId) &&
+        isAdminClaim() &&
+        isValidAdminAuditLog(incoming(), logId);
+      allow update, delete: if false;
+    }
+
+    // -------------------------------------------------------------------------
+    // Public Read-Only Catalog Descriptors + Restricted Publisher Writes
+    // -------------------------------------------------------------------------
     match /contentPacks/{packId} {
       allow get, list: if true;
-      allow create, update, delete: if false;
+      allow create, update: if isValidId(packId) &&
+        isReviewerOrSuper() &&
+        isValidPublicPackDescriptor(incoming(), packId);
+      allow delete: if false;
     }
 
     match /contentVersions/{versionId} {
       allow get, list: if true;
-      allow create, update, delete: if false;
+      allow create: if isValidCompositeId(versionId) &&
+        isReviewerOrSuper() &&
+        isValidPublicContentVersion(incoming(), versionId);
+      allow update, delete: if false;
     }
   }
 }

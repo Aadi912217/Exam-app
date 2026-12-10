@@ -3,12 +3,14 @@ package com.azanahmed.cadreprep.feature.settings
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
+import com.azanahmed.cadreprep.core.billing.EntitlementRepository
 import com.azanahmed.cadreprep.core.common.AppClock
 import com.azanahmed.cadreprep.core.data.DirectoryRepository
 import com.azanahmed.cadreprep.core.datastore.PreferencesRepository
 import com.azanahmed.cadreprep.core.model.AccountProfile
 import com.azanahmed.cadreprep.core.model.AiPolicyConstants
 import com.azanahmed.cadreprep.core.model.ContentPackSummary
+import com.azanahmed.cadreprep.core.model.EntitlementSummary
 import com.azanahmed.cadreprep.core.model.ExaminationAuthority
 import com.azanahmed.cadreprep.core.model.SyncStatusSummary
 import com.azanahmed.cadreprep.core.model.ThemeMode
@@ -31,6 +33,7 @@ class SettingsViewModel(
     accountRepository: AccountRepository,
     syncRepository: SyncRepository,
     contentPackRepository: ContentPackRepository,
+    entitlementRepository: EntitlementRepository,
     private val manageSavedAiArtifactsUseCase: ManageSavedAiArtifactsUseCase,
     private val clock: AppClock,
 ) : ViewModel() {
@@ -64,10 +67,11 @@ class SettingsViewModel(
 
     val uiState: StateFlow<SettingsUiState> = combine(
         coreSettingsFlow,
+        entitlementRepository.observeActiveEntitlements(),
         aiArtifactCountsFlow,
         showDisclosureDialog,
         aiStatusMessage,
-    ) { core, counts, showDisclosure, message ->
+    ) { core, entitlementSummary: EntitlementSummary, counts, showDisclosure, message ->
         SettingsUiState(
             themeMode = core.prefs.themeMode,
             dailyQuestionTarget = core.prefs.dailyQuestionTarget,
@@ -82,6 +86,7 @@ class SettingsViewModel(
             accountProfile = core.profile,
             syncStatus = core.syncStatus,
             installedPacksCount = core.installedPacksCount,
+            activeEntitlementTier = entitlementSummary.activeTier,
             aiTutorEnabled = core.prefs.aiTutorEnabled,
             aiDataUseConsentAccepted = core.prefs.aiDataUseConsentAccepted,
             savedAiPlansCount = counts.first,
@@ -172,6 +177,7 @@ class SettingsViewModel(
             accountRepository: AccountRepository,
             syncRepository: SyncRepository,
             contentPackRepository: ContentPackRepository,
+            entitlementRepository: EntitlementRepository,
             manageSavedAiArtifactsUseCase: ManageSavedAiArtifactsUseCase,
             clock: AppClock,
         ): ViewModelProvider.Factory = object : ViewModelProvider.Factory {
@@ -183,6 +189,7 @@ class SettingsViewModel(
                     accountRepository = accountRepository,
                     syncRepository = syncRepository,
                     contentPackRepository = contentPackRepository,
+                    entitlementRepository = entitlementRepository,
                     manageSavedAiArtifactsUseCase = manageSavedAiArtifactsUseCase,
                     clock = clock,
                 ) as T

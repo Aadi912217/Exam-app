@@ -1,7 +1,7 @@
 # Phased Development Roadmap — CadrePrep
 
-**Document Status:** Phase 6 Complete (Phases 0–6 Complete; Phases 7–8 Upcoming)  
-**Rule:** Phases execute sequentially respecting hard technical dependencies. No premature implementation of future-phase features (e.g., monetization/ads before core offline preparation and AI tutoring are verified).
+**Document Status:** Phase 7A & 7B Complete (Phases 0–7B Complete; Phase 7C Activation & Phase 8 Release Pending Approval)  
+**Rule:** Phases execute sequentially respecting hard technical dependencies. Phase 7A (Admin CMS) and Phase 7B (Monetization Architecture & Readiness) are complete and verified locally; Phase 7C (live Play Console SKUs, server receipt verifier, AdMob/UMP activation) and Phase 8 remain paused pending explicit stakeholder sign-off.
 
 ---
 
@@ -13,8 +13,10 @@
 - **Phase 4:** Performance analytics and revision *(Completed — Room v3 + Progress Pipeline, Mistakes & Revision, Canvas Analytics, PKT Daily Challenge)*
 - **Phase 5:** Firebase integration and offline synchronisation *(Completed — Room v4 + Google Auth, Cloud Sync Outbox, Zero-Trust Firestore Rules, Offline Content Packs)*
 - **Phase 6:** AI tutoring and intelligent recommendations *(Completed — Room v5 + Firebase AI Logic, App Check, Grounded Tutor, Study Plans & Study Material)*
-- **Phase 7:** Administration system and monetization *(Pending)*
-- **Phase 8:** Testing, security, privacy and Play Store release *(Pending)*
+- **Phase 7A:** Internal Admin CMS, CLI Custom Claims & Pack Publishing *(Completed — React/Vite CMS `/admin/`, CLI `/scripts/admin/`, upgraded `compile_pack.py`, Firestore RBAC rules)*
+- **Phase 7B:** Android Monetization Architecture, Entitlement Cache & Ad/Billing Readiness *(Completed & Disabled by Design — Room v6 `user_entitlements_cache`, `EntitlementValidator`, `PlayBillingGateway`, `AdPolicy`, `MembershipScreen`)*
+- **Phase 7C:** Live Play Console SKUs, Server Receipt Verifier, UMP & AdMob Activation *(Pending Stakeholder Approval)*
+- **Phase 8:** Testing, security, privacy and Play Store release *(Upcoming)*
 
 ---
 
@@ -108,18 +110,29 @@
 
 ---
 
-## Phase 7: Administration System and Monetization
-- **Objectives:** Enable scalable editorial content operations (~800+ MCQ management & pack publishing) and launch responsible Freemium monetization.
-- **Features:**
-  - **Admin & Bulk Import Pipeline:** Authenticated admin workflow (`admin == true` custom claim) supporting CSV/JSON bulk import, duplicate detection, SME review queue, Current Affairs expiry queue, `questionReports` triage dashboard, and `.json.gz` pack compiler. (Includes internal-only AI variation drafting strictly locked to `DRAFT` status).
-  - **Google Play Billing:** Monthly subscription, Quarterly subscription, and Individual Exam Pack unlocks (requiring Google Sign-In + server-side Play Developer API receipt validation writing `subscriptions` + offline grace cache).
-  - **Google AdMob (Free Tier Only):** Non-intrusive banners/native cards strictly excluded from active Practice/Mock/Challenge runners.
-- **Dependencies:** Phase 5 backend & pack distribution, Phase 6 AI (for internal draft assistance if enabled), beta willingness-to-pay pricing validation.
-- **Deliverables:** Admin import/publish tooling & scripts, `BillingRepository`, `AdManager` with active-session suppression guard, server-side receipt verifier.
-- **Technical Risks:** Client-side entitlement spoofing (mitigated by server-only `subscriptions` writes); accidental ad leakage into mock exams (mitigated by explicit route-level ad-suppression invariant + UI tests).
-- **Testing Requirements:** Billing entitlement state machine tests; Firestore rule tests verifying clients cannot write `subscriptions` or `questions`; UI tests proving zero ads render inside Practice/Mock runners.
-- **Acceptance Criteria:** End-to-end editorial draft -> review -> pack publish -> client update works cleanly; test purchases grant entitlements securely; active exam screens have 0 ad views.
-- **Explicit Exclusions:** Unverified direct-to-public AI question publishing.
+## Phase 7A: Internal Admin CMS, CLI Custom Claims & Pack Publishing *(Completed)*
+- **Objectives:** Deliver an independent internal CMS, role-based custom claims provisioning, Firestore separation-of-duties rules, report triage, and deterministic `.json.gz` pack compilation.
+- **Delivered Features:**
+  - CLI provisioning tools (`/scripts/admin/`: `grant-admin.mjs`, `revoke-admin.mjs`, `inspect-admin.mjs`) supporting `SUPER_ADMIN`, `CONTENT_EDITOR`, `CONTENT_REVIEWER`, `REPORT_MODERATOR`, token revocation, and `adminAuditLogs`.
+  - React 19 + TypeScript + Vite Internal Admin Console (`/admin/`) for Authorities, Exams, Syllabi, Questions (bulk JSON import, SHA-256 + Jaccard duplicate check, Current Affairs dates, `isAiDraft` human-review lock, `authorUid != reviewerUid` peer approval, revision history), Mock Blueprints, 7-day >= 3 distinct-reporter triage (`editorialReportTriage`), Pack Compiler preview, and Audit Logs.
+  - Upgraded `/tools/pack-compiler/compile_pack.py` enforcing `PRODUCTION`, `VERIFIED + PUBLISHED`, foreign keys, mock section parity, overwrite protection (`--force`), and version rollback (`--rollback-pack-id` / `--rollback-version`).
+- **Verification Results:** `node --test scripts/admin/test/admin-cli.test.mjs` (`4/4` passed), `FIRESTORE_EMULATOR_HOST="127.0.0.1:8085" node --test firestore.test.js` (`12/12` passed), `python3 -m unittest discover -s tools/pack-compiler -p "test_*.py" -v` (`3/3` passed), `npm --prefix admin run typecheck/lint/test/build` (`7/7` Vitest passed, `0` TS/ESLint errors).
+
+---
+
+## Phase 7B: Android Monetization Architecture, Entitlement Cache & Readiness *(Completed — Disabled by Design)*
+- **Objectives:** Build secure client-side Play Billing & AdMob readiness architecture cleanly gated off until Phase 7C activation, with non-destructive Room v5->v6 migration and permanent free non-lockout guarantees.
+- **Delivered Features:**
+  - Room `CadrePrepDatabase` v6 (`MIGRATION_5_6`, `6.json`, `39` tables adding `user_entitlements_cache`), integrated with `OwnerDataDao.purgeAllLocalDataForOwner`.
+  - Read-only Firestore rules for `/users/{userId}/entitlements/{id}` and `/users/{userId}/subscriptions/{id}` (`allow create, update, delete: if false;`) + `FirestoreDataSource.fetchUserEntitlements(uid)`.
+  - `EntitlementValidator` (rejecting unverified client claims, bounding offline grace to `7 days`), `RoomEntitlementRepository`, `PlayBillingGateway` (`billing-ktx:7.1.1`, `billingFeatureEnabled = false`), `AdPolicy` (`DEFAULT_ADS_ENABLED = false`, permanent block on Practice/Mock/DailyChallenge/Scoring/MistakesReview), `DefaultAdConsentManager`, and `MembershipScreen` wired via `SettingsScreen`.
+- **Verification Results:** `./gradlew :app:testDebugUnitTest --console=plain` (`89` run, `88` passed, `1` skipped `FirebaseAiLiveSmokeTest`, `0` failed), `./gradlew :app:compileDebugKotlin :app:compileReleaseKotlin :app:lintDebug :app:mergeReleaseAssets --console=plain` (`0` lint errors, clean release assets excluding dev MCQs and `/admin/`).
+
+---
+
+## Phase 7C: Live Billing SKUs, Server Receipt Verifier & AdMob Activation *(Pending Approval)*
+- **Objectives:** Connect live Play Console SKUs, deploy a server-side Google Play Developer API receipt verification service (writing `/users/{uid}/entitlements`), register an AdMob App ID + UMP SDK (`play-services-ads`), and validate PKR pricing via Closed Beta surveys.
+- **Explicit Pre-Condition:** Requires stakeholder approval, Google Play Console & AdMob account setup, and Blaze billing/server-endpoint provisioning — intentionally NOT started during Phase 7A/7B.
 
 ---
 

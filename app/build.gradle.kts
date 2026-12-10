@@ -145,6 +145,8 @@ dependencies {
   // implementation(libs.logging.interceptor)
   // implementation(libs.moshi.kotlin)
   implementation(libs.okhttp)
+  // Phase 7B: Google Play Billing Library (inactive until Phase 7C SKU & backend setup)
+  implementation(libs.billing.ktx)
   // implementation(libs.play.services.location)
   // implementation(libs.retrofit)
   testImplementation(libs.androidx.compose.ui.test.junit4)

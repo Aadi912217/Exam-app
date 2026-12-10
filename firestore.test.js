@@ -609,3 +609,394 @@ test("Public contentPacks and contentVersions are read-only for all users", asyn
   );
   await assertFails(aliceDb.collection("contentVersions").doc("pack_pak_studies_v1").delete());
 });
+
+test("Phase 7A Admin RBAC: non-admins denied, editors cannot self-approve, reviewers approve independently", async () => {
+  const EDITOR_UID = "editor_uid_1";
+  const REVIEWER_UID = "reviewer_uid_1";
+  const aliceDb = testEnv.authenticatedContext(ALICE_UID).firestore();
+  const editorDb = testEnv
+    .authenticatedContext(EDITOR_UID, { admin: true, adminRole: "CONTENT_EDITOR" })
+    .firestore();
+  const reviewerDb = testEnv
+    .authenticatedContext(REVIEWER_UID, { admin: true, adminRole: "CONTENT_REVIEWER" })
+    .firestore();
+
+  const ts = pastDate(2000);
+  const nowMs = Date.now() - 2000;
+  const stemHash = "a".repeat(64);
+
+  const draftQuestion = {
+    questionId: "q_cms_001",
+    statement: "Which article of the 1973 Constitution guarantees freedom of movement?",
+    options: [
+      { optionId: "opt_a", text: "Article 15", orderIndex: 0 },
+      { optionId: "opt_b", text: "Article 25", orderIndex: 1 },
+      { optionId: "opt_c", text: "Article 9", orderIndex: 2 },
+      { optionId: "opt_d", text: "Article 10", orderIndex: 3 },
+    ],
+    correctOptionId: "opt_a",
+    explanation: "Article 15 guarantees every citizen the right to remain in and move freely throughout Pakistan.",
+    distractorExplanation: "Article 9 covers security of person, Article 10 covers arrest safeguards, Article 25 covers equality.",
+    subjectId: "pak_studies",
+    topicId: "pak_constitutional_history",
+    difficulty: "MEDIUM",
+    language: "en",
+    examMappings: [{ examId: "fpsc_general_recruitment", sourceReference: "1973 Constitution Part II" }],
+    sourceTitle: "Constitution of the Islamic Republic of Pakistan 1973",
+    sourceReference: "Article 15, Part II Chapter 1",
+    verificationStatus: "DRAFT",
+    publicationStatus: "UNPUBLISHED",
+    contentVersion: 1,
+    normalizedStemHash: stemHash,
+    isAiDraft: false,
+    aiReviewedByHuman: true,
+    isCurrentAffairs: false,
+    authorUid: EDITOR_UID,
+    updatedByUid: EDITOR_UID,
+    createdAtEpochMs: nowMs,
+    updatedAtEpochMs: nowMs,
+    updatedAt: ts,
+  };
+
+  // Non-admin user cannot read or write editorialQuestions
+  await assertFails(aliceDb.collection("editorialQuestions").get());
+  await assertFails(aliceDb.collection("editorialQuestions").doc("q_cms_001").set(draftQuestion));
+
+  // Editor cannot create already VERIFIED or PUBLISHED question
+  await assertFails(
+    editorDb.collection("editorialQuestions").doc("q_bad_pub").set({
+      ...draftQuestion,
+      questionId: "q_bad_pub",
+      verificationStatus: "VERIFIED",
+      publicationStatus: "PUBLISHED",
+    })
+  );
+
+  // Editor creates valid DRAFT question
+  await assertSucceeds(editorDb.collection("editorialQuestions").doc("q_cms_001").set(draftQuestion));
+
+  // Editor submits own draft for review
+  await assertSucceeds(
+    editorDb.collection("editorialQuestions").doc("q_cms_001").update({
+      verificationStatus: "UNDER_REVIEW",
+      updatedAtEpochMs: nowMs + 500,
+      updatedAt: pastDate(500),
+    })
+  );
+
+  // Editor cannot publish or verify own question even under review
+  await assertFails(
+    editorDb.collection("editorialQuestions").doc("q_cms_001").update({
+      verificationStatus: "VERIFIED",
+      publicationStatus: "PUBLISHED",
+      reviewerUid: EDITOR_UID,
+      reviewedAtEpochMs: nowMs + 600,
+      updatedAtEpochMs: nowMs + 600,
+      updatedAt: pastDate(400),
+    })
+  );
+
+  // Reviewer creates own draft -> Reviewer CANNOT self-approve own draft!
+  await assertSucceeds(
+    reviewerDb.collection("editorialQuestions").doc("q_rev_own").set({
+      ...draftQuestion,
+      questionId: "q_rev_own",
+      authorUid: REVIEWER_UID,
+      updatedByUid: REVIEWER_UID,
+      verificationStatus: "UNDER_REVIEW",
+    })
+  );
+  await assertFails(
+    reviewerDb.collection("editorialQuestions").doc("q_rev_own").update({
+      verificationStatus: "VERIFIED",
+      publicationStatus: "PUBLISHED",
+      reviewerUid: REVIEWER_UID,
+      reviewedAtEpochMs: nowMs + 700,
+      updatedByUid: REVIEWER_UID,
+      updatedAtEpochMs: nowMs + 700,
+      updatedAt: pastDate(300),
+    })
+  );
+
+  // Independent Reviewer CAN verify & publish Editor's question
+  await assertSucceeds(
+    reviewerDb.collection("editorialQuestions").doc("q_cms_001").update({
+      verificationStatus: "VERIFIED",
+      publicationStatus: "PUBLISHED",
+      reviewerUid: REVIEWER_UID,
+      reviewedAtEpochMs: nowMs + 800,
+      updatedByUid: REVIEWER_UID,
+      updatedAtEpochMs: nowMs + 800,
+      updatedAt: pastDate(200),
+    })
+  );
+
+  // AI draft without aiReviewedByHuman == true cannot be published even by independent Reviewer
+  await assertSucceeds(
+    editorDb.collection("editorialQuestions").doc("q_ai_unreviewed").set({
+      ...draftQuestion,
+      questionId: "q_ai_unreviewed",
+      isAiDraft: true,
+      aiReviewedByHuman: false,
+      verificationStatus: "UNDER_REVIEW",
+    })
+  );
+  await assertFails(
+    reviewerDb.collection("editorialQuestions").doc("q_ai_unreviewed").update({
+      verificationStatus: "VERIFIED",
+      publicationStatus: "PUBLISHED",
+      reviewerUid: REVIEWER_UID,
+      reviewedAtEpochMs: nowMs + 900,
+      updatedByUid: REVIEWER_UID,
+      updatedAtEpochMs: nowMs + 900,
+      updatedAt: pastDate(150),
+    })
+  );
+
+  // Current Affairs question missing dates is rejected
+  await assertFails(
+    editorDb.collection("editorialQuestions").doc("q_ca_nodates").set({
+      ...draftQuestion,
+      questionId: "q_ca_nodates",
+      subjectId: "current_affairs",
+      topicId: "ca_pakistan_dev",
+      isCurrentAffairs: true,
+    })
+  );
+
+  // Deletes remain strictly forbidden
+  await assertFails(reviewerDb.collection("editorialQuestions").doc("q_cms_001").delete());
+});
+
+test("Phase 7A Immutable Audit/Revisions, Pack Publishing & Report Moderator CollectionGroup", async () => {
+  const EDITOR_UID = "editor_uid_2";
+  const REVIEWER_UID = "reviewer_uid_2";
+  const MODERATOR_UID = "moderator_uid_1";
+  const aliceDb = testEnv.authenticatedContext(ALICE_UID).firestore();
+  const editorDb = testEnv
+    .authenticatedContext(EDITOR_UID, { admin: true, adminRole: "CONTENT_EDITOR" })
+    .firestore();
+  const reviewerDb = testEnv
+    .authenticatedContext(REVIEWER_UID, { admin: true, adminRole: "CONTENT_REVIEWER" })
+    .firestore();
+  const moderatorDb = testEnv
+    .authenticatedContext(MODERATOR_UID, { admin: true, adminRole: "REPORT_MODERATOR" })
+    .firestore();
+
+  const ts = pastDate(2000);
+  const nowMs = Date.now() - 2000;
+  const validSha = "b".repeat(64);
+
+  // Seed a candidate report to verify collectionGroup moderator read vs non-moderator denial
+  await assertSucceeds(
+    aliceDb.collection("users").doc(ALICE_UID).collection("questionReports").doc("rep_mod_1").set({
+      userId: ALICE_UID,
+      reportId: "rep_mod_1",
+      questionId: "q_cms_001",
+      contentVersion: 1,
+      reportType: "OUTDATED_FACT",
+      details: "Needs current year update.",
+      createdAtEpochMs: nowMs,
+      updatedAtEpochMs: nowMs,
+      updatedAt: ts,
+    })
+  );
+
+  await assertFails(aliceDb.collectionGroup("questionReports").get());
+  await assertFails(editorDb.collectionGroup("questionReports").get());
+  const modSnap = await assertSucceeds(moderatorDb.collectionGroup("questionReports").get());
+  if (modSnap.size !== 1) {
+    throw new Error(`Expected 1 report in moderator collectionGroup query, got ${modSnap.size}`);
+  }
+
+  // Moderator triage write succeeds; editor triage write fails
+  const triagePayload = {
+    questionId: "q_cms_001",
+    triageStatus: "FLAGGED",
+    distinctReporterCount: 3,
+    recent7DayDistinctReporterCount: 3,
+    priorityThresholdReached: true,
+    thresholdRuleApplied: "CLIENT_ADMIN_7D_3_DISTINCT_REPORTERS",
+    triagedByUid: MODERATOR_UID,
+    notes: "Reached 3 distinct reporters in 7 days; flagged for content review.",
+    updatedAtEpochMs: nowMs + 100,
+    updatedAt: pastDate(500),
+  };
+  await assertFails(
+    editorDb.collection("editorialReportTriage").doc("q_cms_001").set({
+      ...triagePayload,
+      triagedByUid: EDITOR_UID,
+    })
+  );
+  await assertSucceeds(
+    moderatorDb.collection("editorialReportTriage").doc("q_cms_001").set(triagePayload)
+  );
+
+  // Immutable editorialQuestionRevisions & adminAuditLogs
+  await assertSucceeds(
+    editorDb.collection("editorialQuestionRevisions").doc("q_cms_001_v1").set({
+      revisionId: "q_cms_001_v1",
+      questionId: "q_cms_001",
+      contentVersion: 1,
+      action: "CREATED",
+      actorUid: EDITOR_UID,
+      actorRole: "CONTENT_EDITOR",
+      summary: "Initial verified constitution question draft",
+      snapshot: { statement: "Sample", correctOptionId: "opt_a" },
+      createdAtEpochMs: nowMs,
+      createdAt: ts,
+    })
+  );
+  await assertFails(
+    reviewerDb.collection("editorialQuestionRevisions").doc("q_cms_001_v1").update({ summary: "Tamper" })
+  );
+  await assertFails(
+    reviewerDb.collection("editorialQuestionRevisions").doc("q_cms_001_v1").delete()
+  );
+
+  await assertSucceeds(
+    reviewerDb.collection("adminAuditLogs").doc("log_001").set({
+      logId: "log_001",
+      actorUid: REVIEWER_UID,
+      actorRole: "CONTENT_REVIEWER",
+      action: "QUESTION_PUBLISHED",
+      targetType: "editorialQuestion",
+      targetId: "q_cms_001",
+      details: "Approved and published q_cms_001",
+      createdAtEpochMs: nowMs,
+      createdAt: ts,
+    })
+  );
+  await assertFails(reviewerDb.collection("adminAuditLogs").doc("log_001").update({ details: "Edit" }));
+  await assertFails(reviewerDb.collection("adminAuditLogs").doc("log_001").delete());
+
+  // Pack publisher writes allowed only for REVIEWER/SUPER_ADMIN and strict metadata
+  const packDescriptor = {
+    packId: "pack_fpsc_core",
+    title: "FPSC Core Pack",
+    description: "Verified Pakistan Studies & Constitution pack.",
+    packType: "QUESTIONS",
+    isFree: true,
+    latestVersion: 1,
+    downloadUrl: "https://example.web.app/packs/pack_fpsc_core_v1.json.gz",
+    sha256: validSha,
+    sizeBytes: 24500,
+    uncompressedSizeBytes: 88200,
+    questionCount: 40,
+    blueprintCount: 0,
+    minAppVersionCode: 1,
+    schemaVersion: 1,
+    sourceRevision: 1,
+    packStatus: "PUBLISHED",
+    subjectsCovered: ["pak_studies"],
+    examsCovered: ["fpsc_general_recruitment"],
+    publishedByUid: REVIEWER_UID,
+    updatedAt: ts,
+  };
+  await assertFails(
+    editorDb.collection("contentPacks").doc("pack_fpsc_core").set({
+      ...packDescriptor,
+      publishedByUid: EDITOR_UID,
+    })
+  );
+  await assertSucceeds(reviewerDb.collection("contentPacks").doc("pack_fpsc_core").set(packDescriptor));
+
+  await assertSucceeds(
+    reviewerDb.collection("contentVersions").doc("pack_fpsc_core_v1").set({
+      packId: "pack_fpsc_core",
+      version: 1,
+      downloadUrl: "https://example.web.app/packs/pack_fpsc_core_v1.json.gz",
+      sha256: validSha,
+      sizeBytes: 24500,
+      uncompressedSizeBytes: 88200,
+      minAppVersionCode: 1,
+      schemaVersion: 1,
+      sourceRevision: 1,
+      packStatus: "PUBLISHED",
+      changelog: "Initial verified pack release",
+      publishedByUid: REVIEWER_UID,
+      publishedAt: ts,
+    })
+  );
+  await assertFails(
+    reviewerDb.collection("contentVersions").doc("pack_fpsc_core_v1").update({ changelog: "Overwrite" })
+  );
+});
+
+test("Phase 7B Entitlements & Subscriptions: owner read-only; all client writes strictly denied", async () => {
+  await testEnv.withSecurityRulesDisabled(async (context) => {
+    const db = context.firestore();
+    await db
+      .collection("users")
+      .doc(ALICE_UID)
+      .collection("entitlements")
+      .doc("supporter_pass")
+      .set({
+        entitlementId: "supporter_pass",
+        productId: "cadreprep_supporter_annual",
+        tier: "SUPPORTER",
+        status: "ACTIVE",
+        verificationSource: "GOOGLE_PLAY_SERVER_VERIFIED",
+        expiresAtEpochMs: Date.now() + 86400000,
+        updatedAtEpochMs: Date.now(),
+      });
+    await db
+      .collection("users")
+      .doc(ALICE_UID)
+      .collection("subscriptions")
+      .doc("sub_001")
+      .set({
+        subscriptionId: "sub_001",
+        productId: "cadreprep_supporter_annual",
+        state: "ACTIVE",
+        expiryTimeEpochMs: Date.now() + 86400000,
+      });
+  });
+
+  const aliceDb = testEnv.authenticatedContext(ALICE_UID).firestore();
+  const bobDb = testEnv.authenticatedContext(BOB_UID).firestore();
+  const superAdminDb = testEnv
+    .authenticatedContext("super_uid_1", { admin: true, adminRole: "SUPER_ADMIN" })
+    .firestore();
+
+  // Owner can read own entitlements & subscriptions
+  await assertSucceeds(
+    aliceDb.collection("users").doc(ALICE_UID).collection("entitlements").doc("supporter_pass").get()
+  );
+  await assertSucceeds(aliceDb.collection("users").doc(ALICE_UID).collection("entitlements").get());
+  await assertSucceeds(
+    aliceDb.collection("users").doc(ALICE_UID).collection("subscriptions").doc("sub_001").get()
+  );
+
+  // Cross-user cannot read
+  await assertFails(bobDb.collection("users").doc(ALICE_UID).collection("entitlements").get());
+  await assertFails(bobDb.collection("users").doc(ALICE_UID).collection("subscriptions").get());
+
+  // No client (owner, another user, or even admin claim client) may write entitlements or subscriptions
+  await assertFails(
+    aliceDb.collection("users").doc(ALICE_UID).collection("entitlements").doc("supporter_pass").set({
+      tier: "SUPPORTER",
+      status: "ACTIVE",
+    })
+  );
+  await assertFails(
+    aliceDb.collection("users").doc(ALICE_UID).collection("entitlements").doc("supporter_pass").update({
+      status: "ACTIVE",
+    })
+  );
+  await assertFails(
+    aliceDb.collection("users").doc(ALICE_UID).collection("entitlements").doc("supporter_pass").delete()
+  );
+  await assertFails(
+    aliceDb.collection("users").doc(ALICE_UID).collection("subscriptions").doc("sub_001").set({
+      state: "ACTIVE",
+    })
+  );
+  await assertFails(
+    superAdminDb.collection("users").doc(ALICE_UID).collection("entitlements").doc("supporter_pass").set({
+      tier: "SUPPORTER",
+      status: "ACTIVE",
+    })
+  );
+});
+

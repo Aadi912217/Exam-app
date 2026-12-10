@@ -2,6 +2,12 @@ package com.azanahmed.cadreprep.core.di
 
 import android.content.Context
 import com.azanahmed.cadreprep.BuildConfig
+import com.azanahmed.cadreprep.core.ads.AdConsentManager
+import com.azanahmed.cadreprep.core.ads.DefaultAdConsentManager
+import com.azanahmed.cadreprep.core.billing.BillingGateway
+import com.azanahmed.cadreprep.core.billing.EntitlementRepository
+import com.azanahmed.cadreprep.core.billing.PlayBillingGateway
+import com.azanahmed.cadreprep.core.billing.RoomEntitlementRepository
 import com.azanahmed.cadreprep.core.common.AppClock
 import com.azanahmed.cadreprep.core.common.AppDispatchers
 import com.azanahmed.cadreprep.core.common.SystemAppClock
@@ -122,6 +128,9 @@ interface AppContainer {
     val generateAiStudyPlanUseCase: GenerateAiStudyPlanUseCase
     val generateAiStudyMaterialUseCase: GenerateAiStudyMaterialUseCase
     val manageSavedAiArtifactsUseCase: ManageSavedAiArtifactsUseCase
+    val billingGateway: BillingGateway
+    val entitlementRepository: EntitlementRepository
+    val adConsentManager: AdConsentManager
 }
 
 class DefaultAppContainer(
@@ -489,4 +498,23 @@ class DefaultAppContainer(
 
     override val manageSavedAiArtifactsUseCase: ManageSavedAiArtifactsUseCase =
         ManageSavedAiArtifactsUseCase(aiTutorRepository)
+
+    override val billingGateway: BillingGateway =
+        PlayBillingGateway(
+            appContext = appContext,
+            billingFeatureEnabled = false,
+        )
+
+    override val entitlementRepository: EntitlementRepository =
+        RoomEntitlementRepository(
+            database = database,
+            entitlementDao = database.entitlementDao(),
+            activeOwnerProvider = activeOwnerProvider,
+            remoteSyncGateway = remoteSyncGateway,
+            dispatchers = dispatchers,
+            clock = clock,
+        )
+
+    override val adConsentManager: AdConsentManager =
+        DefaultAdConsentManager(adsFeatureEnabled = false)
 }

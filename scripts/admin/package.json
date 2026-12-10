@@ -1,0 +1,13 @@
+{
+  "name": "cadreprep-admin-cli",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Local Firebase Admin SDK custom-claims provisioning scripts for CadrePrep internal staff (zero runtime server needed).",
+  "type": "module",
+  "scripts": {
+    "test": "node --test test/admin-cli.test.mjs"
+  },
+  "dependencies": {
+    "firebase-admin": "^13.4.0"
+  }
+}

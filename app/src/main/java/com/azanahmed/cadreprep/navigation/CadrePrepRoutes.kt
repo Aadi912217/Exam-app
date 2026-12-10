@@ -113,3 +113,6 @@ data class AiStudyMaterialRoute(
     val subjectId: String? = null,
     val topicId: String? = null,
 ) : CadrePrepRoute
+
+@Serializable
+data object MembershipRoute : CadrePrepRoute

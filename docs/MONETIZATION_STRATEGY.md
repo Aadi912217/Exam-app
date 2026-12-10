@@ -1,7 +1,7 @@
-# Monetization Strategy — Project Exam
+# Monetization Strategy — CadrePrep
 
-**Document Status:** Phase 0 Baseline (Pending Stakeholder Approval)  
-**Implementation Phase:** Phase 7 (Strictly excluded from Phase 0–6 implementation)
+**Document Status:** Phase 7B Architecture Implemented & Disabled by Design (`MembershipScreen` + `EntitlementValidator` + `AdPolicy`)  
+**Activation Phase:** Phase 7C (Play Console SKUs, Server-Side Play Developer API Receipt Verifier & AdMob/UMP Activation — Pending Stakeholder Approval)
 
 ---
 
@@ -40,26 +40,25 @@ Competitive examination candidates in Pakistan are price-sensitive, skeptical of
 - **Strict Rule:** Do **NOT** lock arbitrary PKR subscription prices in Phase 0 without real market validation.
 - **Beta Validation Plan:** During Phase 8 Closed Beta (and post-Phase 5 usage), conduct structured willingness-to-pay surveys (Van Westendorp / tiered choice) with Pakistani candidates across Islamabad, Lahore, Peshawar, and Gilgit-Baltistan, checking Google Play Pakistan carrier billing (Jazz/Telenor/Zong/Ufone) & Easypaisa/JazzCash/debit-card friction and Play Console local currency minimums.
 
-### 3.3 Responsible Advertising (Google AdMob — Free Tier Only)
-**Non-Negotiable Ad Guardrails:**
-1. **ZERO Ads During Active Assessment:** Never show banner, interstitial, or rewarded ads inside the **Mock Exam Runner**, **Practice Runner**, or **Daily Challenge Runner**.
-2. **Permitted Placements Only:**
-   - Bottom banner or native card on Home Dashboard / Examination Directory / Pack Store.
-   - Optional frequency-capped interstitial *only after* viewing a Practice/Mock Result summary (never before showing the score, and never more than once every N completed sessions).
-   - Optional user-initiated Rewarded Ad (e.g., "Watch a short video to unlock 1 extra Mock Exam attempt" — subject to UX review).
-3. **Ad Quality:** Block deceptive "Download/Start Test" misleading ad categories in AdMob settings; comply fully with Google Play Better Ads / AdMob policies.
+### 3.3 Responsible Advertising Readiness (`AdPolicy` & `DefaultAdConsentManager` — Inactive in Phase 7B)
+**Implemented Phase 7B Code Invariants (`core/ads/`):**
+1. **Ads Strictly Inactive in Phase 7B:** `AdPolicy.DEFAULT_ADS_ENABLED = false` and `play-services-ads` is intentionally omitted until a real AdMob App ID is configured in Phase 7C (zero test/live AdMob IDs and zero ad SDK calls in Phase 7B).
+2. **ZERO Ads During Active Assessment (`AdPlacement.isAssessmentScreen`):** `AdPolicy.canShowAdAt(...)` unconditionally blocks `PRACTICE_RUNNER`, `MOCK_RUNNER`, `DAILY_CHALLENGE_RUNNER`, `EXAM_RESULT_SCORING`, and `MISTAKES_REVIEW` even if `adsEnabled` is later toggled on.
+3. **Supporter & UMP Consent Gates:** Any Supporter entitlement (`isAdFree = true`) suppresses all future ads, and non-assessment slots (`HOME_BANNER_SLOT_FUTURE`, `PACK_CATALOG_FOOTER_FUTURE`) remain blocked unless `DefaultAdConsentManager` reports `OBTAINED` or `NOT_REQUIRED`.
 
 ---
 
-## 4. Technical Entitlement & Billing Integrity Architecture (Phase 7)
+## 4. Technical Entitlement & Billing Integrity Architecture (Phase 7B Implemented, Phase 7C Backend Pending)
 
-1. **Server-Side Purchase Verification:**
-   - Client completes purchase via Google Play Billing Library -> sends `purchaseToken` + `productId` to backend verification endpoint (Cloud Function / Cloud Run).
-   - Backend validates receipt directly with **Google Play Developer API** (`purchases.subscriptionsv2.get` / `purchases.products.get`) and writes the authoritative entitlement into `/users/{uid}/subscriptions/{id}` (`allow write: if false;` for clients).
-2. **Offline Entitlement Grace Cache:**
-   - Once verified online, entitlement status + `expiresAtEpochMs` (plus a short offline grace window for active subscriptions) is cached in Room `entitlements_cache` so Premium users retain offline access to already-downloaded packs while traveling in low-signal areas (e.g., Gilgit-Baltistan).
-3. **Guest Purchase Policy:**
-   - Require Google Sign-In **before** initiating any Google Play Billing purchase so entitlements bind durably to a cloud `uid` (prevents permanent loss of paid packs if a guest uninstalls the app or switches phones).
+1. **Client Entitlement Cache & Validator (`core/billing/` + Room v6 `user_entitlements_cache`):**
+   - `EntitlementValidator.evaluate()` accepts **only** records verified by backend billing (`isVerifiedServerRecord = true` and `verificationSource = GOOGLE_PLAY_SERVER_VERIFIED`), discards client-originated claims (`ignoredUnverifiedCount`), and bounds offline grace periods to `MAX_OFFLINE_GRACE_MS = 7 days` from `lastVerifiedAtEpochMs`.
+   - `FirestoreDataSource.fetchUserEntitlements(uid)` performs owner-scoped **read-only** pulls from `/users/{uid}/entitlements` (or `/subscriptions`), where `firestore.rules` strictly enforces `allow create, update, delete: if false;`.
+2. **Play Billing Adapter Disabled by Design (`PlayBillingGateway`):**
+   - Integrates `com.android.billingclient:billing-ktx:7.1.1` guarded behind `billingFeatureEnabled = false`, exposing preview SKU identifiers (`cadreprep_supporter_monthly`, `cadreprep_supporter_quarterly`) with `"Configured in Play Console when activated"` instead of invented PKR pricing or live purchase flows.
+3. **Non-Lockout Policy Guarantees:**
+   - Core offline Practice, Mock Exams, Mistakes & Revision, Analytics, Daily Challenge, AI Tutor, existing free offline packs, and past attempt history stay `100%` unlocked permanently (`isCoreStudyUnlocked = true`, `isAnalyticsUnlocked = true`, `isDailyChallengeUnlocked = true`, `isAiTutorUnlocked = true`, `isHistoryPreserved = true`) regardless of whether a Supporter plan is `FREE`, `EXPIRED`, or `REVOKED`.
+4. **Phase 7C Backend Activation Prerequisites (Manual Action Required):**
+   - Create Play Console SKUs with validated PKR pricing, deploy a server-side Play Developer API verifier (`purchases.subscriptionsv2.get` / `purchases.products.get`) writing `/users/{uid}/entitlements/{id}`, and enable Google Sign-In gating before launching purchases.
 
 ---
 

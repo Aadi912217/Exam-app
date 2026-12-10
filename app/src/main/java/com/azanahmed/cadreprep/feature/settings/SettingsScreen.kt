@@ -21,6 +21,7 @@ import androidx.compose.material.icons.outlined.AutoAwesome
 import androidx.compose.material.icons.outlined.DownloadForOffline
 import androidx.compose.material.icons.outlined.PersonOutline
 import androidx.compose.material.icons.outlined.VerifiedUser
+import androidx.compose.material.icons.outlined.WorkspacePremium
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
@@ -47,6 +48,7 @@ import com.azanahmed.cadreprep.core.designsystem.component.DisclaimerBanner
 import com.azanahmed.cadreprep.core.designsystem.component.SectionHeader
 import com.azanahmed.cadreprep.core.designsystem.component.SelectionChip
 import com.azanahmed.cadreprep.core.model.DailyStudyGoal
+import com.azanahmed.cadreprep.core.model.EntitlementTier
 import com.azanahmed.cadreprep.core.model.ThemeMode
 import com.azanahmed.cadreprep.feature.ai.ui.AiConsentModal
 
@@ -58,6 +60,7 @@ fun SettingsScreen(
     modifier: Modifier = Modifier,
     onOpenAccount: () -> Unit = {},
     onOpenContentPacks: () -> Unit = {},
+    onOpenMembership: () -> Unit = {},
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
 
@@ -290,6 +293,57 @@ fun SettingsScreen(
                             Icon(
                                 imageVector = Icons.AutoMirrored.Outlined.KeyboardArrowRight,
                                 contentDescription = stringResource(R.string.content_packs_title),
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                    }
+                }
+                item {
+                    Card(
+                        onClick = onOpenMembership,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .testTag("settings_membership_row"),
+                        shape = MaterialTheme.shapes.large,
+                        colors = CardDefaults.cardColors(
+                            containerColor = MaterialTheme.colorScheme.surface,
+                        ),
+                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                    ) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(16.dp),
+                            horizontalArrangement = Arrangement.spacedBy(12.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Icon(
+                                imageVector = Icons.Outlined.WorkspacePremium,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.primary,
+                            )
+                            Column(
+                                modifier = Modifier.weight(1f),
+                                verticalArrangement = Arrangement.spacedBy(4.dp),
+                            ) {
+                                Text(
+                                    text = stringResource(R.string.membership_title),
+                                    style = MaterialTheme.typography.titleSmall,
+                                    color = MaterialTheme.colorScheme.onSurface,
+                                )
+                                Text(
+                                    text = if (uiState.activeEntitlementTier == EntitlementTier.SUPPORTER) {
+                                        "Supporter active • Core offline prep permanently free"
+                                    } else {
+                                        "Free Core active • Preview future supporter & ad policy readiness"
+                                    },
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
+                            Icon(
+                                imageVector = Icons.AutoMirrored.Outlined.KeyboardArrowRight,
+                                contentDescription = stringResource(R.string.membership_title),
                                 tint = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
                         }

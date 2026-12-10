@@ -738,5 +738,40 @@ object DatabaseMigrations {
         }
     }
 
-    val ALL_MIGRATIONS: Array<Migration> = arrayOf(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5)
+    val MIGRATION_5_6: Migration = object : Migration(5, 6) {
+        override fun migrate(db: SupportSQLiteDatabase) {
+            db.execSQL(
+                """
+                CREATE TABLE IF NOT EXISTS `user_entitlements_cache` (
+                    `owner_id` TEXT NOT NULL,
+                    `entitlement_id` TEXT NOT NULL,
+                    `product_id` TEXT NOT NULL,
+                    `tier` TEXT NOT NULL,
+                    `status` TEXT NOT NULL,
+                    `verification_source` TEXT NOT NULL,
+                    `expires_at_epoch_ms` INTEGER,
+                    `grace_until_epoch_ms` INTEGER,
+                    `last_verified_at_epoch_ms` INTEGER NOT NULL,
+                    `is_verified_server_record` INTEGER NOT NULL,
+                    `updated_at_epoch_ms` INTEGER NOT NULL,
+                    PRIMARY KEY(`owner_id`, `entitlement_id`)
+                )
+                """.trimIndent(),
+            )
+            db.execSQL(
+                "CREATE INDEX IF NOT EXISTS `idx_uec_owner_status` ON `user_entitlements_cache` (`owner_id`, `status`)",
+            )
+            db.execSQL(
+                "CREATE INDEX IF NOT EXISTS `idx_uec_owner_expires` ON `user_entitlements_cache` (`owner_id`, `expires_at_epoch_ms`)",
+            )
+        }
+    }
+
+    val ALL_MIGRATIONS: Array<Migration> = arrayOf(
+        MIGRATION_1_2,
+        MIGRATION_2_3,
+        MIGRATION_3_4,
+        MIGRATION_4_5,
+        MIGRATION_5_6,
+    )
 }

@@ -12,6 +12,7 @@ import com.azanahmed.cadreprep.core.database.dao.AnalyticsDao
 import com.azanahmed.cadreprep.core.database.dao.CatalogDao
 import com.azanahmed.cadreprep.core.database.dao.ContentPackDao
 import com.azanahmed.cadreprep.core.database.dao.DailyChallengeDao
+import com.azanahmed.cadreprep.core.database.dao.EntitlementDao
 import com.azanahmed.cadreprep.core.database.dao.InteractionDao
 import com.azanahmed.cadreprep.core.database.dao.MockExamDao
 import com.azanahmed.cadreprep.core.database.dao.OwnerDataDao
@@ -28,6 +29,7 @@ import com.azanahmed.cadreprep.core.database.entity.BookmarkEntity
 import com.azanahmed.cadreprep.core.database.entity.ContentPackEntity
 import com.azanahmed.cadreprep.core.database.entity.DailyChallengeEntity
 import com.azanahmed.cadreprep.core.database.entity.DailyChallengeQuestionEntity
+import com.azanahmed.cadreprep.core.database.entity.EntitlementCacheEntity
 import com.azanahmed.cadreprep.core.database.entity.ExamConfigurationEntity
 import com.azanahmed.cadreprep.core.database.entity.ExamEntity
 import com.azanahmed.cadreprep.core.database.entity.ExamFocusAreaEntity
@@ -101,8 +103,9 @@ import com.azanahmed.cadreprep.core.database.migration.DatabaseMigrations
         ContentPackEntity::class,
         QuestionSnapshotEntity::class,
         AiSavedArtifactEntity::class,
+        EntitlementCacheEntity::class,
     ],
-    version = 5,
+    version = 6,
     exportSchema = true,
 )
 @TypeConverters(DatabaseConverters::class)
@@ -122,6 +125,7 @@ abstract class CadrePrepDatabase : RoomDatabase() {
     abstract fun contentPackDao(): ContentPackDao
     abstract fun ownerDataDao(): OwnerDataDao
     abstract fun aiArtifactDao(): AiArtifactDao
+    abstract fun entitlementDao(): EntitlementDao
 
     companion object {
         const val DATABASE_NAME = "cadreprep.db"

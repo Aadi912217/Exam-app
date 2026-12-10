@@ -139,7 +139,7 @@ class CadrePrepMigration4To5Test {
 
         // 2. Open with Room v5 using MIGRATION_4_5 (validates schema strictly)
         val migratedDb = Room.databaseBuilder(context, CadrePrepDatabase::class.java, dbFile.absolutePath)
-            .addMigrations(DatabaseMigrations.MIGRATION_4_5)
+            .addMigrations(*DatabaseMigrations.ALL_MIGRATIONS)
             .allowMainThreadQueries()
             .build()
         openDb = migratedDb
