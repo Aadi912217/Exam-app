@@ -1,21 +1,37 @@
-# Add project specific ProGuard rules here.
-# You can control the set of applied configuration files using the
-# proguardFiles setting in build.gradle.
-#
-# For more details, see
-#   http://developer.android.com/guide/developing/tools/proguard.html
+# CadrePrep Release R8 / ProGuard Configuration
 
-# If your project uses WebView with JS, uncomment the following
-# and specify the fully qualified class name to the JavaScript interface
-# class:
-#-keepclassmembers class fqcn.of.javascript.interface.for.webview {
-#   public *;
-#}
+# Preserve obfuscated line numbers for crash triage without leaking local source paths
+-keepattributes SourceFile,LineNumberTable
+-renamesourcefileattribute SourceFile
 
-# Uncomment this to preserve the line number information for
-# debugging stack traces.
-#-keepattributes SourceFile,LineNumberTable
+# Preserve annotations and Kotlin metadata required by serialization / Navigation Compose
+-keepattributes *Annotation*,Signature,InnerClasses,EnclosingMethod
 
-# If you keep the line number information, uncomment this to
-# hide the original source file name.
-#-renamesourcefileattribute SourceFile
+# kotlinx.serialization (Navigation routes, Sync payloads, Content packs, AI JSON plans)
+-keepattributes *Annotation*,InnerClasses
+-dontnote kotlinx.serialization.SerializationKt
+-keep,includedescriptorclasses class com.azanahmed.cadreprep.**$$serializer { *; }
+-keepclassmembers class com.azanahmed.cadreprep.** {
+    *** Companion;
+}
+-keepclasseswithmembers class com.azanahmed.cadreprep.** {
+    kotlinx.serialization.KSerializer serializer(...);
+}
+-keep @kotlinx.serialization.Serializable class com.azanahmed.cadreprep.** { *; }
+
+# Room entities, DAOs, database & migrations
+-keep class * extends androidx.room.RoomDatabase
+-dontwarn androidx.room.paging.**
+
+# WorkManager workers invoked via reflection
+-keep class * extends androidx.work.CoroutineWorker {
+    public <init>(...);
+}
+
+# Credential Manager / Google Identity / OkHttp optional platform warnings
+-dontwarn org.conscrypt.**
+-dontwarn org.openjsse.**
+-dontwarn org.bouncycastle.**
+-dontwarn com.google.errorprone.annotations.**
+-dontwarn javax.annotation.**
+

@@ -1000,3 +1000,134 @@ test("Phase 7B Entitlements & Subscriptions: owner read-only; all client writes 
   );
 });
 
+test("Phase 8 Hardening: role escalation, audit log actorRole forgery, http URL, and preference bounds are rejected", async () => {
+  const editorUid = "editor_uid_p8";
+  const editorDb = testEnv
+    .authenticatedContext(editorUid, { admin: true, adminRole: "CONTENT_EDITOR" })
+    .firestore();
+  const moderatorDb = testEnv
+    .authenticatedContext("mod_uid_1", { admin: true, adminRole: "REPORT_MODERATOR" })
+    .firestore();
+  const aliceDb = testEnv.authenticatedContext(ALICE_UID).firestore();
+  const ts = pastDate(1500);
+  const nowMs = Date.now();
+  const validSha = "a".repeat(64);
+
+  // 1. Audit log actorRole forgery rejected (EDITOR claiming SUPER_ADMIN)
+  await assertFails(
+    editorDb.collection("adminAuditLogs").doc("log_forged_01").set({
+      logId: "log_forged_01",
+      actorUid: editorUid,
+      actorRole: "SUPER_ADMIN",
+      action: "QUESTION_PUBLISHED",
+      targetType: "editorialQuestion",
+      targetId: "q_1",
+      details: "Forged claim attempt",
+      createdAtEpochMs: nowMs,
+      createdAt: ts,
+    })
+  );
+
+  // 2. REPORT_MODERATOR denied write/publish on editorialQuestions & contentPacks
+  await assertFails(
+    moderatorDb.collection("contentPacks").doc("pack_mod_illegal").set({
+      packId: "pack_mod_illegal",
+      title: "Unauthorized Pack",
+      description: "Must be rejected",
+      packType: "QUESTIONS",
+      isFree: true,
+      latestVersion: 1,
+      downloadUrl: "https://example.web.app/packs/pack.json.gz",
+      sha256: validSha,
+      sizeBytes: 1024,
+      uncompressedSizeBytes: 4096,
+      questionCount: 10,
+      blueprintCount: 0,
+      minAppVersionCode: 1,
+      schemaVersion: 1,
+      sourceRevision: 1,
+      packStatus: "PUBLISHED",
+      subjectsCovered: ["pak_studies"],
+      examsCovered: ["fpsc"],
+      publishedByUid: "mod_uid_1",
+      updatedAt: ts,
+    })
+  );
+
+  // 3. Non-HTTPS content pack downloadUrl rejected even for SUPER_ADMIN
+  const superAdminDb = testEnv
+    .authenticatedContext("super_uid_1", { admin: true, adminRole: "SUPER_ADMIN" })
+    .firestore();
+  await assertFails(
+    superAdminDb.collection("contentPacks").doc("pack_http_illegal").set({
+      packId: "pack_http_illegal",
+      title: "HTTP Pack",
+      description: "Must be rejected",
+      packType: "QUESTIONS",
+      isFree: true,
+      latestVersion: 1,
+      downloadUrl: "http://example.web.app/packs/pack.json.gz",
+      sha256: validSha,
+      sizeBytes: 1024,
+      uncompressedSizeBytes: 4096,
+      questionCount: 10,
+      blueprintCount: 0,
+      minAppVersionCode: 1,
+      schemaVersion: 1,
+      sourceRevision: 1,
+      packStatus: "PUBLISHED",
+      subjectsCovered: ["pak_studies"],
+      examsCovered: ["fpsc"],
+      publishedByUid: "super_uid_1",
+      updatedAt: ts,
+    })
+  );
+
+  // 4. Out-of-range user dailyQuestionTarget rejected (< 5 or > 200)
+  await assertFails(
+    aliceDb.collection("users").doc(ALICE_UID).collection("preferences").doc("preferences").set({
+      userId: ALICE_UID,
+      onboardingCompleted: true,
+      selectedExamIds: ["fpsc"],
+      dailyQuestionTarget: 4,
+      wifiOnlyDownloads: true,
+      cloudSyncEnabled: true,
+      updatedAtEpochMs: nowMs,
+      updatedAt: ts,
+    })
+  );
+  await assertFails(
+    aliceDb.collection("users").doc(ALICE_UID).collection("preferences").doc("preferences").set({
+      userId: ALICE_UID,
+      onboardingCompleted: true,
+      selectedExamIds: ["fpsc"],
+      dailyQuestionTarget: 201,
+      wifiOnlyDownloads: true,
+      cloudSyncEnabled: true,
+      updatedAtEpochMs: nowMs,
+      updatedAt: ts,
+    })
+  );
+
+  // 5. Question report cannot be mutated after creation
+  await assertSucceeds(
+    aliceDb.collection("users").doc(ALICE_UID).collection("questionReports").doc("rep_immutable_1").set({
+      userId: ALICE_UID,
+      reportId: "rep_immutable_1",
+      questionId: "q_1",
+      contentVersion: 1,
+      reportType: "WRONG_ANSWER",
+      details: "Option B appears correct.",
+      createdAtEpochMs: nowMs,
+      updatedAtEpochMs: nowMs,
+      updatedAt: ts,
+    })
+  );
+  await assertFails(
+    aliceDb.collection("users").doc(ALICE_UID).collection("questionReports").doc("rep_immutable_1").update({
+      createdAtEpochMs: nowMs + 1000,
+    })
+  );
+});
+
+

@@ -5,6 +5,26 @@ enum class AiArtifactType {
     STUDY_MATERIAL,
 }
 
+enum class AiOutputFeatureSurface(val label: String) {
+    QUESTION_TUTOR("AI Question Tutor"),
+    STUDY_MATERIAL("AI Study Notes"),
+    STUDY_PLAN("AI Study Plan"),
+}
+
+enum class AiOutputReportReason(val label: String) {
+    INACCURATE_FACT("Inaccurate or wrong fact"),
+    OUTDATED_INFO("Outdated syllabus / current affairs"),
+    OFFENSIVE_OR_HARMFUL("Harmful, unsafe, or inappropriate"),
+    MISLEADING_OR_CONFUSING("Unclear or misleading explanation"),
+    OTHER("Other quality issue"),
+}
+
+enum class AiOutputReportStatus {
+    SUBMITTED,
+    QUEUED_OFFLINE,
+    FAILED,
+}
+
 object AiPolicyConstants {
     const val CURRENT_CONSENT_VERSION = 1
     const val PRIMARY_MODEL_ID = "gemini-4-hydrogen"

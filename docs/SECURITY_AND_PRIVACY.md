@@ -1,7 +1,7 @@
 # Security, Privacy & Google Play Compliance — CadrePrep
 
-**Document Status:** Phase 7A & 7B Implemented Security Baseline (Pre-Phase 7C Activation & Phase 8 Store Audit)  
-**Compliance Baseline:** Google Play Developer Program Policies, User Data & Data Safety Policy, Firebase Zero-Trust RBAC & Keyless AI Architecture
+**Document Status:** Phase 8 Release-Readiness Security Baseline (Built on Phase 7A & 7B; Phase 7C Billing & Ads `DISABLED BY DESIGN`; See `SECURITY_AUDIT_REPORT.md`)  
+**Compliance Baseline:** Google Play Developer Program Policies, User Data & Data Safety Policy, Firebase Zero-Trust RBAC & Keyless AI Architecture, Android 16 (`targetSdk = 36`) 16 KB Alignment
 
 ---
 
@@ -43,10 +43,10 @@ To protect candidate privacy and minimize compliance exposure:
 4. **No Embedded Secret Keys:**
    - Zero API keys, service-account JSONs, or OAuth client secrets hardcoded in Kotlin source or `strings.xml` beyond public Firebase client config (`google-services.json` / `firebase_applet_config.xml`).
    - Firebase AI Logic (`Firebase.ai`) uses App Check attestation—never embed `GEMINI_API_KEY` in the APK.
-5. **AI Privacy & Exam Safety Guardrails (Phase 6 Implemented):**
+5. **AI Privacy, Output Reporting & Exam Safety Guardrails (Phases 6 & 8 Implemented):**
    - `AiConsentModal` requires explicit consent prior to any remote Gemini call; users can toggle AI off in Settings or purge saved local plans/notes anytime.
-   - `AiPrivacySanitizer` redacts email addresses, CNIC patterns, and `+92`/`03` phone numbers from prompts, excludes `uid`/name/email from study-plan telemetry, and blocks `RETIRED`/`ARCHIVED` (and release-blocked development samples) from remote AI requests.
-   - `ai_saved_learning_artifacts` are local-only Room rows never synced to Firestore, and `MockRunnerScreen` strictly blocks all AI interactions during active timed mocks.
+   - `AiPrivacySanitizer` redacts email addresses, CNIC patterns, and `+923XX`/`03XX` Pakistani mobile numbers from prompts and AI output report notes, excludes `uid`/name/email from study-plan telemetry, and blocks `RETIRED`/`ARCHIVED` (and release-blocked development samples) from remote AI requests.
+   - `ai_saved_learning_artifacts` (Room v5) and `ai_output_reports` (Room v7) are local-only Room rows never exposing raw chat history or user PII, accessible across AI Tutor, Study Plan, and Study Material screens; `MockRunnerScreen` strictly blocks all AI interactions during active timed mocks.
 
 ---
 
@@ -56,14 +56,14 @@ To protect candidate privacy and minimize compliance exposure:
 - **Per-User Isolation:** Every user-owned document under `/users/{userId}/...` requires:
   `request.auth != null && request.auth.uid == userId` (plus field-level type, string-length, enum, and `timestamp <= request.time` validation).
 - **Public Pack Catalog & Editorial Isolation (Phase 7A):** `contentPacks` and `contentVersions` are publicly readable while writable only by `CONTENT_REVIEWER` / `SUPER_ADMIN` claims with HTTPS URL & SHA-256 validation (`delete: if false`). All `editorial*` collections, `editorialQuestionRevisions`, `editorialReportTriage`, and `adminAuditLogs` deny unauthenticated or non-admin users completely. `collectionGroup('questionReports')` is readable only by `REPORT_MODERATOR`, `CONTENT_REVIEWER`, and `SUPER_ADMIN` (containing no user email/displayName).
-- **Automated Security Testing Gate:** Every change to `firestore.rules` must be accompanied by passing `@firebase/rules-unit-testing` JS tests (`node --test firestore.test.js`) against the local Firestore emulator (`12/12` passing in Phase 7B).
+- **Automated Security Testing Gate:** Every change to `firestore.rules` must be accompanied by passing `@firebase/rules-unit-testing` JS tests (`node --test firestore.test.js`) against the local Firestore emulator (`13/13` passing in Phase 8).
 
 ---
 
 ## 5. Local Storage & Simulation Integrity Boundaries
 
-1. **Local App Sandbox:** Room SQLite and DataStore files reside in Android's private `Context.filesDir` / `databases/` directory (`android:allowBackup` audited via `backup_rules.xml` & `data_extraction_rules.xml` so sensitive auth caches are excluded).
-2. **Honest Assessment Disclaimer:** Project Exam is a **self-assessment and preparation tool**. Client-side mock exam timers and local Room scores are engineered to resist accidental loss (process-death recovery), **not** to act as tamper-proof high-stakes proctoring against rooted devices or clock manipulation. Never market or sell mock exam scores as certified or tamper-proof credentials.
+1. **Local App Sandbox:** Room SQLite and DataStore files reside in Android's private `Context.filesDir` / `databases/` directory with `android:allowBackup="false"` and explicit XML exclusions (`backup_rules.xml`, `data_extraction_rules.xml`) preventing backup or transfer of databases, SharedPreferences, DataStore, and downloaded packs; R8 minification (`proguard-rules.pro`) hardens release binaries.
+2. **Honest Assessment Disclaimer:** CadrePrep is a **self-assessment and preparation tool**. Client-side mock exam timers and local Room scores are engineered to resist accidental loss (process-death recovery), **not** to act as tamper-proof high-stakes proctoring against rooted devices or clock manipulation. Never market or sell mock exam scores as certified or tamper-proof credentials.
 
 ---
 
@@ -71,14 +71,14 @@ To protect candidate privacy and minimize compliance exposure:
 
 | Policy Area | Requirement & Implementation Plan | Target Phase |
 |---|---|---|
-| **Privacy Policy** | Public, permanent HTTPS URL hosted outside the app, accessible from Play Store listing and in-app Settings/About. Plainly discloses Firebase Auth, Firestore, App Check, Crash/Analytics (if enabled), AI Logic (Phase 6), and AdMob/Billing (Phase 7). | Phase 8 |
-| **Data Safety Form** | Accurate Play Console declaration covering Account Info (Name, Email, User ID), App Activity (Practice/Mock stats, Question Reports), App Info/Performance, and Device/Ad IDs (only once AdMob is integrated in Phase 7). | Phase 8 |
-| **Account Deletion (Dual Path)** | 1. **In-App Deletion:** Account Settings -> "Delete Account & Data" -> re-authenticates recent Google session -> deletes Firestore `/users/{uid}` subcollections + Firebase Auth user + local signed-in data.<br>2. **External Web Deletion Link:** Publicly accessible web page/form linked in Play Console Data Safety allowing uninstalled users to request cloud account deletion; processed within documented SLA (e.g., 14–30 days). | Phase 5 (In-app) & Phase 8 (Web link + Play Console) |
-| **Permissions & APIs** | Only `INTERNET` and `ACCESS_NETWORK_STATE` (install-time normal permissions); optional `POST_NOTIFICATIONS` (Android 13+ runtime prompt only if user enables study reminders). Zero broad storage/location permissions. | Phase 1 / Phase 5 |
-| **System Integrity (No DCL)** | Downloadable `contentPacks` contain strictly **passive JSON data**, parsed via Moshi/Kotlinx Serialization—zero `.dex`, `.jar`, `.apk`, or `.so` downloads. | Phase 5 |
-| **Play Metadata** | App title `<= 30` characters, no emojis, no ALL CAPS, no `"Free"`, `"Best"`, `"#1"`, `"Top"`. | Phase 8 |
-| **AI Disclosures** | Phase 6 AI Tutor responses clearly badged as AI-generated educational assistance ("AI explanations can make mistakes; verify against official sources"). Disclose Gemini API data handling tier in Privacy Policy. | Phase 6 / Phase 8 |
-| **Play Billing & Ads** | Client entitlement cache (`Room v6`), read-only Firestore rules, `AdPolicy` assessment-screen block, and `DefaultAdConsentManager` UMP hooks implemented in **Phase 7B (inactive by design)**. Live Play Console SKUs, server receipt verifier, AdMob App ID, and PKR renewal disclosures follow in **Phase 7C / Phase 8**. | Phase 7B (Readiness) -> Phase 7C / Phase 8 |
+| **Privacy Policy** | Static HTML (`hosting/public/privacy-policy/index.html`) + `docs/PRIVACY_POLICY.md` + in-app Settings Privacy dialog ready (`MANUAL ACTION REQUIRED` to deploy and populate entity/email). | Phase 8 (`IMPLEMENTED`) |
+| **Data Safety Form** | Accurate worksheet completed in `docs/DATA_SAFETY_WORKSHEET.md` reflecting optional Sign-In/AI and disabled Billing/Ads. | Phase 8 (`IMPLEMENTED`) |
+| **Account Deletion (Dual Path)** | 1. **In-App Deletion:** Account Settings -> "Delete Account & Data" -> re-authenticates recent Google session -> deletes Firestore `/users/{uid}` subcollections + Firebase Auth user + local signed-in data.<br>2. **External Web Deletion Link:** Publicly accessible static page (`hosting/public/account-deletion/index.html`) + `docs/ACCOUNT_DELETION_RUNBOOK.md`. | Phase 5 + Phase 8 (`IMPLEMENTED`) |
+| **Permissions & APIs** | Strictly `INTERNET` and `ACCESS_NETWORK_STATE`; zero storage/location/camera/mic permissions. | Phase 8 (`VERIFIED`) |
+| **System Integrity (No DCL)** | Downloadable `contentPacks` contain strictly passive gzipped JSON verified via SHA-256 and directory confinement—zero `.dex`, `.jar`, `.apk`, or `.so` DCL. | Phase 8 (`VERIFIED`) |
+| **Play Metadata** | Title `CadrePrep` (`9 <= 30` chars), zero emojis/ALL CAPS/buzzwords; full checklist in `docs/PLAY_CONSOLE_RELEASE_CHECKLIST.md`. | Phase 8 (`VERIFIED`) |
+| **AI Disclosures & Reporting** | Phase 6 AI Tutor disclaimers + Phase 8 accessible **Report AI output** across Tutor/Study Plan/Study Material (`ai_output_reports`, Room v7). | Phase 6 + Phase 8 (`TESTED`) |
+| **Play Billing & Ads** | Client entitlement cache (`Room v6`), read-only Firestore rules, `AdPolicy` assessment-screen block, and `DefaultAdConsentManager` UMP hooks remain **`DISABLED BY DESIGN`** in Phase 8 Closed Beta until Phase 7C activation. | Phase 7B (`DISABLED BY DESIGN`) -> Phase 7C |
 
 ---
 

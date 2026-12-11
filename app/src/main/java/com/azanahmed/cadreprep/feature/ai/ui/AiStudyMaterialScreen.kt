@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
@@ -17,6 +18,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.AutoAwesome
 import androidx.compose.material.icons.outlined.BookmarkAdded
 import androidx.compose.material.icons.outlined.DeleteOutline
+import androidx.compose.material.icons.outlined.Flag
 import androidx.compose.material.icons.outlined.PlayArrow
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -238,7 +240,9 @@ fun AiStudyMaterialScreen(
                             Surface(
                                 shape = MaterialTheme.shapes.medium,
                                 color = MaterialTheme.colorScheme.secondaryContainer,
-                                modifier = Modifier.fillMaxWidth(),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .testTag("ai_material_status_banner"),
                             ) {
                                 Text(
                                     text = msg,
@@ -379,6 +383,19 @@ fun AiStudyMaterialScreen(
                                             Text("Practice Topic")
                                         }
                                     }
+                                    TextButton(
+                                        onClick = viewModel::openReportDialog,
+                                        modifier = Modifier
+                                            .heightIn(min = 48.dp)
+                                            .testTag("ai_material_report_output_button"),
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Outlined.Flag,
+                                            contentDescription = null,
+                                            modifier = Modifier.padding(end = 6.dp),
+                                        )
+                                        Text(text = stringResource(R.string.ai_report_output_action))
+                                    }
                                 }
                             }
                         }
@@ -455,6 +472,14 @@ fun AiStudyMaterialScreen(
         AiConsentModal(
             onAccept = viewModel::acceptConsentAndGenerate,
             onDecline = viewModel::dismissConsent,
+        )
+    }
+
+    if (uiState.showReportDialog) {
+        AiReportOutputDialog(
+            isSubmitting = uiState.isSubmittingReport,
+            onDismiss = viewModel::dismissReportDialog,
+            onSubmit = viewModel::submitOutputReport,
         )
     }
 }

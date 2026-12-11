@@ -5,6 +5,9 @@ import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import com.azanahmed.cadreprep.core.data.DirectoryRepository
 import com.azanahmed.cadreprep.core.datastore.PreferencesRepository
+import com.azanahmed.cadreprep.core.model.AiOutputFeatureSurface
+import com.azanahmed.cadreprep.core.model.AiOutputReportReason
+import com.azanahmed.cadreprep.core.model.AiPolicyConstants
 import com.azanahmed.cadreprep.core.model.AnalyticsTimeRange
 import com.azanahmed.cadreprep.core.model.ExaminationAuthority
 import com.azanahmed.cadreprep.core.model.Subject
@@ -14,6 +17,7 @@ import com.azanahmed.cadreprep.feature.ai.data.AiRepositoryException
 import com.azanahmed.cadreprep.feature.ai.data.AiTutorRepository
 import com.azanahmed.cadreprep.feature.ai.domain.AiErrorKind
 import com.azanahmed.cadreprep.feature.ai.domain.AiFailure
+import com.azanahmed.cadreprep.feature.ai.domain.AiOutputReportInput
 import com.azanahmed.cadreprep.feature.ai.domain.GenerateAiStudyPlanUseCase
 import com.azanahmed.cadreprep.feature.ai.domain.ManageSavedAiArtifactsUseCase
 import com.azanahmed.cadreprep.feature.ai.domain.SavedAiArtifactSummary
@@ -50,6 +54,8 @@ data class AiStudyPlanUiState(
     val isSaving: Boolean = false,
     val statusMessage: String? = null,
     val errorFailure: AiFailure? = null,
+    val showReportDialog: Boolean = false,
+    val isSubmittingReport: Boolean = false,
 )
 
 private data class StudyPlanInputsSnapshot(
@@ -73,6 +79,8 @@ private data class StudyPlanLocalControls(
     val isSaving: Boolean = false,
     val statusMessage: String? = null,
     val errorFailure: AiFailure? = null,
+    val showReportDialog: Boolean = false,
+    val isSubmittingReport: Boolean = false,
 )
 
 class AiStudyPlanViewModel(
@@ -138,6 +146,8 @@ class AiStudyPlanViewModel(
             isSaving = local.isSaving,
             statusMessage = local.statusMessage,
             errorFailure = local.errorFailure,
+            showReportDialog = local.showReportDialog,
+            isSubmittingReport = local.isSubmittingReport,
         )
     }.stateIn(
         scope = viewModelScope,
@@ -337,6 +347,44 @@ class AiStudyPlanViewModel(
                     selectedSavedPlanDetail = clearedDetail,
                     selectedSavedArtifactId = clearedId,
                     statusMessage = "Saved study plan deleted.",
+                )
+            }
+        }
+    }
+
+    fun openReportDialog() {
+        controls.update { it.copy(showReportDialog = true, statusMessage = null) }
+    }
+
+    fun dismissReportDialog() {
+        controls.update { it.copy(showReportDialog = false) }
+    }
+
+    fun submitOutputReport(
+        reason: AiOutputReportReason,
+        note: String,
+    ) {
+        val local = controls.value
+        if (local.isSubmittingReport) return
+        val displayedPlan = local.selectedSavedPlanDetail ?: local.currentDraft
+        viewModelScope.launch {
+            controls.update { it.copy(isSubmittingReport = true) }
+            val result = aiTutorRepository.submitAiOutputReport(
+                AiOutputReportInput(
+                    featureSurface = AiOutputFeatureSurface.STUDY_PLAN,
+                    reason = reason,
+                    optionalNote = note,
+                    subjectId = displayedPlan?.days?.firstOrNull()?.subjectId,
+                    topicId = displayedPlan?.days?.firstOrNull()?.topicId,
+                    modelId = displayedPlan?.modelId.orEmpty().ifBlank { AiPolicyConstants.PRIMARY_MODEL_ID },
+                    promptVersion = displayedPlan?.promptVersion.orEmpty().ifBlank { AiPolicyConstants.PROMPT_VERSION },
+                ),
+            )
+            controls.update {
+                it.copy(
+                    isSubmittingReport = false,
+                    showReportDialog = false,
+                    statusMessage = result.message,
                 )
             }
         }

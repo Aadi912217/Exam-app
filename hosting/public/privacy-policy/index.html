@@ -1,0 +1,95 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Privacy Policy — CadrePrep</title>
+  <style>
+    :root {
+      --bg: #f8faf9;
+      --surface: #ffffff;
+      --text: #162420;
+      --muted: #4b5d57;
+      --primary: #0f6b4e;
+      --border: #d7e2dd;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.65;
+    }
+    header, main, footer {
+      max-width: 860px;
+      margin: 0 auto;
+      padding: 20px;
+    }
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 22px;
+      margin-bottom: 16px;
+    }
+    a { color: var(--primary); }
+    footer {
+      font-size: 0.9rem;
+      color: var(--muted);
+      border-top: 1px solid var(--border);
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <p><a href="/">← Back to CadrePrep Home</a></p>
+    <h1>Privacy Policy — CadrePrep</h1>
+    <p><strong>Effective Date:</strong> <code>[OWNER INPUT REQUIRED: Beta Launch Date]</code> · <strong>Package ID:</strong> <code>com.azanahmed.cadreprep</code></p>
+  </header>
+
+  <main>
+    <section class="card">
+      <h2>1. Who We Are &amp; Independence</h2>
+      <p>CadrePrep (<em>"Prepare with purpose."</em>) is operated by <code>[OWNER INPUT REQUIRED: Publisher / Legal Entity Name]</code>. CadrePrep is an independent educational application and is not affiliated with FPSC, PPSC, NTS, ETEA, KPPSC, GBTS, or any Government of Pakistan entity.</p>
+      <p><strong>Privacy Contact:</strong> <code>[OWNER INPUT REQUIRED: Official Support Email]</code></p>
+    </section>
+
+    <section class="card">
+      <h2>2. Data Minimization &amp; What We Never Collect</h2>
+      <ul>
+        <li><strong>Guest Mode Requires Zero Account Data:</strong> You can use Practice, Mock Exams, Mistakes &amp; Revision, Analytics, and Daily Challenges completely offline without signing in.</li>
+        <li><strong>Strictly Never Collected:</strong> CNIC / B-Form numbers, precise or coarse GPS location, device contacts, SMS/call logs, microphone audio, or broad device photo/storage access.</li>
+      </ul>
+    </section>
+
+    <section class="card">
+      <h2>3. Data Collected When You Opt In</h2>
+      <ul>
+        <li><strong>Optional Google Sign-In &amp; Cloud Sync (Firebase Auth &amp; Firestore):</strong> Firebase User ID (UID), display name, email address, optional profile photo URL, selected target exams, daily question goals, bookmarks, completed practice sessions, submitted mock attempts, daily challenge progress, and installed content-pack version states.</li>
+        <li><strong>User Question &amp; AI Output Feedback:</strong> Question error reports (synced only when signed in, never linked to display names or emails in moderation views) and AI output quality reports (stored locally on device with regex redaction of emails, phone numbers, and CNICs; raw chat history is not attached).</li>
+        <li><strong>Optional AI Study Assistant (Firebase AI Logic &amp; Gemini):</strong> Disabled until you grant explicit in-app consent. Sends only minimized question/topic context and user-typed follow-ups (capped at 500 characters and sanitized against PII). Never sends your name, email, Google UID, CNIC, phone number, or raw attempt logs. Saved AI plans and study notes stay local to your device.</li>
+        <li><strong>App Security (Firebase App Check):</strong> Uses Play Integrity / App Check tokens to verify genuine app requests to Firebase services.</li>
+      </ul>
+    </section>
+
+    <section class="card">
+      <h2>4. Billing &amp; Advertising Status (Closed Beta)</h2>
+      <p>During the current Closed Beta release, live advertisements and paid Google Play Billing purchases are <strong>disabled</strong>. No Advertising ID or live ad SDKs are active in the Closed Beta build. If future versions activate optional subscriptions or non-assessment ads, this Privacy Policy and the Google Play Data Safety disclosure will be updated prior to rollout.</p>
+    </section>
+
+    <section class="card">
+      <h2>5. Data Retention, Backup Exclusion &amp; Account Deletion</h2>
+      <ul>
+        <li><strong>No Automatic OS Cloud Backup of Sensitive Data:</strong> <code>android:allowBackup</code> is disabled so local databases and DataStore tokens are not backed up automatically outside Firebase sync.</li>
+        <li><strong>Instant In-App Deletion:</strong> Signed-in users can delete their Google cloud data, Firebase Auth user record, and signed-in local workspace anytime from <em>Settings → Account &amp; Cloud Sync → Delete Account &amp; Data</em>.</li>
+        <li><strong>External Web Deletion:</strong> Uninstalled users can request permanent deletion via our <a href="/account-deletion/">Account &amp; Data Deletion Portal</a>.</li>
+      </ul>
+    </section>
+  </main>
+
+  <footer>
+    <p><a href="/">Home</a> · <a href="/terms-of-service/">Terms of Service</a> · <a href="/account-deletion/">Account &amp; Data Deletion</a></p>
+  </footer>
+</body>
+</html>

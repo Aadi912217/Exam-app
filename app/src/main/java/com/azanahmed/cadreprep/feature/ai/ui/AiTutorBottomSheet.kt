@@ -16,6 +16,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.Send
 import androidx.compose.material.icons.outlined.AutoAwesome
 import androidx.compose.material.icons.outlined.Close
+import androidx.compose.material.icons.outlined.Flag
 import androidx.compose.material.icons.outlined.Refresh
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
@@ -316,6 +317,46 @@ fun AiTutorBottomSheet(
                 }
             }
 
+            val hasModelResponse = uiState.conversationTurns.any { it.role == AiTurnRole.MODEL }
+            if (hasModelResponse && !uiState.isBusy) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.End,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    TextButton(
+                        onClick = viewModel::openReportDialog,
+                        modifier = Modifier
+                            .heightIn(min = 48.dp)
+                            .testTag("ai_tutor_report_output_button"),
+                    ) {
+                        Icon(
+                            imageVector = Icons.Outlined.Flag,
+                            contentDescription = null,
+                            modifier = Modifier.padding(end = 6.dp),
+                        )
+                        Text(text = stringResource(R.string.ai_report_output_action))
+                    }
+                }
+            }
+
+            uiState.reportStatusMessage?.let { status ->
+                Surface(
+                    shape = MaterialTheme.shapes.medium,
+                    color = MaterialTheme.colorScheme.secondaryContainer,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("ai_tutor_report_status"),
+                ) {
+                    Text(
+                        text = status,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSecondaryContainer,
+                        modifier = Modifier.padding(12.dp),
+                    )
+                }
+            }
+
             // Follow-up Input
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -355,6 +396,14 @@ fun AiTutorBottomSheet(
         AiConsentModal(
             onAccept = viewModel::acceptConsentAndContinue,
             onDecline = viewModel::dismissConsent,
+        )
+    }
+
+    if (uiState.showReportDialog) {
+        AiReportOutputDialog(
+            isSubmitting = uiState.isSubmittingReport,
+            onDismiss = viewModel::dismissReportDialog,
+            onSubmit = viewModel::submitOutputReport,
         )
     }
 }

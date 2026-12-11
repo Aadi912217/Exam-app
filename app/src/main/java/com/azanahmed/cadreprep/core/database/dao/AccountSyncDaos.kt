@@ -236,6 +236,9 @@ interface OwnerDataDao {
     @Query("UPDATE ai_saved_learning_artifacts SET owner_id = :targetOwnerId, updated_at_epoch_ms = :nowEpochMs WHERE owner_id = :sourceOwnerId")
     suspend fun reassignAiArtifacts(sourceOwnerId: String, targetOwnerId: String, nowEpochMs: Long): Int
 
+    @Query("UPDATE ai_output_reports SET owner_id = :targetOwnerId, updated_at_epoch_ms = :nowEpochMs WHERE owner_id = :sourceOwnerId")
+    suspend fun reassignAiOutputReports(sourceOwnerId: String, targetOwnerId: String, nowEpochMs: Long): Int
+
     @Query("DELETE FROM bookmarks WHERE owner_id = :ownerId")
     suspend fun deleteBookmarksForOwner(ownerId: String)
 
@@ -263,6 +266,9 @@ interface OwnerDataDao {
     @Query("DELETE FROM ai_saved_learning_artifacts WHERE owner_id = :ownerId")
     suspend fun deleteAiArtifactsForOwner(ownerId: String)
 
+    @Query("DELETE FROM ai_output_reports WHERE owner_id = :ownerId")
+    suspend fun deleteAiOutputReportsForOwner(ownerId: String)
+
     @Query("DELETE FROM user_entitlements_cache WHERE owner_id = :ownerId")
     suspend fun deleteEntitlementsForOwner(ownerId: String)
 
@@ -277,6 +283,7 @@ interface OwnerDataDao {
         deleteMockAttemptsForOwner(ownerId)
         deletePracticeSessionsForOwner(ownerId)
         deleteAiArtifactsForOwner(ownerId)
+        deleteAiOutputReportsForOwner(ownerId)
         deleteEntitlementsForOwner(ownerId)
     }
 }

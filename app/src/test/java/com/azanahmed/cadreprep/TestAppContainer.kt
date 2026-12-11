@@ -68,11 +68,14 @@ import com.azanahmed.cadreprep.feature.account.domain.AccountMergeUseCase
 import com.azanahmed.cadreprep.feature.ai.data.AiGatewayJsonResult
 import com.azanahmed.cadreprep.feature.ai.data.AiGatewayStreamEvent
 import com.azanahmed.cadreprep.feature.ai.data.AiJsonGatewayRequest
+import com.azanahmed.cadreprep.feature.ai.data.AiOutputReportGateway
+import com.azanahmed.cadreprep.feature.ai.data.AiOutputReportRemoteOutcome
 import com.azanahmed.cadreprep.feature.ai.data.AiTextGatewayRequest
 import com.azanahmed.cadreprep.feature.ai.data.AiTutorGateway
 import com.azanahmed.cadreprep.feature.ai.data.AiTutorRepository
 import com.azanahmed.cadreprep.feature.ai.data.AiUsageLimiter
 import com.azanahmed.cadreprep.feature.ai.data.DefaultAiTutorRepository
+import com.azanahmed.cadreprep.feature.ai.data.SanitizedAiOutputReportPayload
 import com.azanahmed.cadreprep.feature.ai.domain.ExplainQuestionWithAiUseCase
 import com.azanahmed.cadreprep.feature.ai.domain.GenerateAiStudyMaterialUseCase
 import com.azanahmed.cadreprep.feature.ai.domain.GenerateAiStudyPlanUseCase
@@ -512,6 +515,17 @@ class FakeAiTutorGateway(
     }
 }
 
+class FakeAiOutputReportGateway : AiOutputReportGateway {
+    val submittedPayloads = mutableListOf<SanitizedAiOutputReportPayload>()
+    var nextOutcome: AiOutputReportRemoteOutcome =
+        AiOutputReportRemoteOutcome.Sent("AI output report submitted for review.")
+
+    override suspend fun submitReport(payload: SanitizedAiOutputReportPayload): AiOutputReportRemoteOutcome {
+        submittedPayloads += payload
+        return nextOutcome
+    }
+}
+
 class TestAppContainer(
     prefsFile: File,
     dbFile: File? = null,
@@ -863,6 +877,9 @@ class TestAppContainer(
     val fakeAiTutorGateway = FakeAiTutorGateway()
     override val aiTutorGateway: AiTutorGateway = fakeAiTutorGateway
 
+    val fakeAiOutputReportGateway = FakeAiOutputReportGateway()
+    override val aiOutputReportGateway: AiOutputReportGateway = fakeAiOutputReportGateway
+
     override val aiTutorRepository: AiTutorRepository =
         DefaultAiTutorRepository(
             aiTutorGateway = aiTutorGateway,
@@ -874,6 +891,7 @@ class TestAppContainer(
             clock = clock,
             dispatchers = dispatchers,
             isDebugContentAllowed = isDebugContentAllowed,
+            aiOutputReportGateway = aiOutputReportGateway,
         )
 
     override val explainQuestionWithAiUseCase: ExplainQuestionWithAiUseCase =

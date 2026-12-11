@@ -1,7 +1,7 @@
 # Monetization Strategy — CadrePrep
 
-**Document Status:** Phase 7B Architecture Implemented & Disabled by Design (`MembershipScreen` + `EntitlementValidator` + `AdPolicy`)  
-**Activation Phase:** Phase 7C (Play Console SKUs, Server-Side Play Developer API Receipt Verifier & AdMob/UMP Activation — Pending Stakeholder Approval)
+**Document Status:** Phase 7B Architecture Implemented & Confirmed **`DISABLED BY DESIGN`** Throughout Phase 8 Closed Beta (`MembershipScreen` + `EntitlementValidator` + `AdPolicy`)  
+**Activation Phase:** Deferred Phase 7C (Play Console SKUs, Server-Side Play Developer API Receipt Verifier & AdMob/UMP Activation — Pending Post-Beta Stakeholder Approval)
 
 ---
 

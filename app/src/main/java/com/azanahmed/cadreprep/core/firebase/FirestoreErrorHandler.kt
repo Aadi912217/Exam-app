@@ -1,6 +1,7 @@
 package com.azanahmed.cadreprep.core.firebase
 
 import android.util.Log
+import com.azanahmed.cadreprep.BuildConfig
 import com.google.firebase.FirebaseNetworkException
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.firestore.FirebaseFirestoreException
@@ -28,9 +29,7 @@ data class FirestoreErrorInfo(
 
 @Serializable
 data class AuthDebugInfo(
-    val userId: String?,
-    val email: String?,
-    val emailVerified: Boolean?,
+    val isSignedIn: Boolean,
     val isAnonymous: Boolean?,
     val providerIds: List<String>,
 )
@@ -51,21 +50,28 @@ object FirestoreErrorHandler {
             .firstOrNull()
         val code = firestoreException?.code?.name
         val currentUser = runCatching { auth?.currentUser }.getOrNull()
-        val errInfo = FirestoreErrorInfo(
-            error = exception.message ?: exception::class.java.simpleName,
-            operationType = operationType.name.lowercase(),
-            path = path,
-            code = code,
-            authInfo = AuthDebugInfo(
-                userId = currentUser?.uid,
-                email = currentUser?.email,
-                emailVerified = currentUser?.isEmailVerified,
-                isAnonymous = currentUser?.isAnonymous,
-                providerIds = currentUser?.providerData?.map { it.providerId }.orEmpty(),
-            ),
-        )
-        runCatching {
-            Log.e(TAG, json.encodeToString(errInfo))
+        if (BuildConfig.DEBUG) {
+            val errInfo = FirestoreErrorInfo(
+                error = exception.message ?: exception::class.java.simpleName,
+                operationType = operationType.name.lowercase(),
+                path = path,
+                code = code,
+                authInfo = AuthDebugInfo(
+                    isSignedIn = currentUser != null,
+                    isAnonymous = currentUser?.isAnonymous,
+                    providerIds = currentUser?.providerData?.map { it.providerId }.orEmpty(),
+                ),
+            )
+            runCatching {
+                Log.e(TAG, json.encodeToString(errInfo))
+            }
+        } else {
+            runCatching {
+                Log.w(
+                    TAG,
+                    "op=${operationType.name.lowercase()} code=${code ?: exception::class.java.simpleName} signedIn=${currentUser != null}",
+                )
+            }
         }
 
         val isPermanent = when (firestoreException?.code) {

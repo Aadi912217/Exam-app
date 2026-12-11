@@ -40,6 +40,7 @@ class SettingsViewModel(
 
     private val showDisclosureDialog = MutableStateFlow(false)
     private val aiStatusMessage = MutableStateFlow<String?>(null)
+    private val activeLegalDialog = MutableStateFlow<SettingsLegalDialog?>(null)
 
     private val aiArtifactCountsFlow = combine(
         manageSavedAiArtifactsUseCase.observeStudyPlans(),
@@ -65,13 +66,20 @@ class SettingsViewModel(
         )
     }
 
+    private val aiStatusPairFlow = combine(
+        showDisclosureDialog,
+        aiStatusMessage,
+        activeLegalDialog,
+    ) { showDisclosure, message, legalDialog ->
+        Triple(showDisclosure, message, legalDialog)
+    }
+
     val uiState: StateFlow<SettingsUiState> = combine(
         coreSettingsFlow,
         entitlementRepository.observeActiveEntitlements(),
         aiArtifactCountsFlow,
-        showDisclosureDialog,
-        aiStatusMessage,
-    ) { core, entitlementSummary: EntitlementSummary, counts, showDisclosure, message ->
+        aiStatusPairFlow,
+    ) { core, entitlementSummary: EntitlementSummary, counts, statusTuple ->
         SettingsUiState(
             themeMode = core.prefs.themeMode,
             dailyQuestionTarget = core.prefs.dailyQuestionTarget,
@@ -91,8 +99,9 @@ class SettingsViewModel(
             aiDataUseConsentAccepted = core.prefs.aiDataUseConsentAccepted,
             savedAiPlansCount = counts.first,
             savedAiMaterialsCount = counts.second,
-            showAiDisclosureDialog = showDisclosure,
-            aiStatusMessage = message,
+            showAiDisclosureDialog = statusTuple.first,
+            aiStatusMessage = statusTuple.second,
+            activeLegalDialog = statusTuple.third,
         )
     }.stateIn(
         scope = viewModelScope,
@@ -160,6 +169,14 @@ class SettingsViewModel(
             manageSavedAiArtifactsUseCase.clearStudyMaterials()
             aiStatusMessage.value = "Cleared all saved AI study notes from this device."
         }
+    }
+
+    fun openLegalDialog(dialog: SettingsLegalDialog) {
+        activeLegalDialog.value = dialog
+    }
+
+    fun dismissLegalDialog() {
+        activeLegalDialog.value = null
     }
 
     private data class CoreSettingsSnapshot(

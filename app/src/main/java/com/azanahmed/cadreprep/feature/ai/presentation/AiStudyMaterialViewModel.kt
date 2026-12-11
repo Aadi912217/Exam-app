@@ -5,6 +5,8 @@ import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import com.azanahmed.cadreprep.core.data.DirectoryRepository
 import com.azanahmed.cadreprep.core.datastore.PreferencesRepository
+import com.azanahmed.cadreprep.core.model.AiOutputFeatureSurface
+import com.azanahmed.cadreprep.core.model.AiOutputReportReason
 import com.azanahmed.cadreprep.core.model.AiPolicyConstants
 import com.azanahmed.cadreprep.core.model.Subject
 import com.azanahmed.cadreprep.core.model.Topic
@@ -12,6 +14,7 @@ import com.azanahmed.cadreprep.core.model.UserPreferences
 import com.azanahmed.cadreprep.feature.ai.data.AiTutorRepository
 import com.azanahmed.cadreprep.feature.ai.domain.AiErrorKind
 import com.azanahmed.cadreprep.feature.ai.domain.AiFailure
+import com.azanahmed.cadreprep.feature.ai.domain.AiOutputReportInput
 import com.azanahmed.cadreprep.feature.ai.domain.AiStreamState
 import com.azanahmed.cadreprep.feature.ai.domain.GenerateAiStudyMaterialUseCase
 import com.azanahmed.cadreprep.feature.ai.domain.ManageSavedAiArtifactsUseCase
@@ -46,6 +49,8 @@ data class AiStudyMaterialUiState(
     val selectedSavedArtifactId: String? = null,
     val isSaving: Boolean = false,
     val statusMessage: String? = null,
+    val showReportDialog: Boolean = false,
+    val isSubmittingReport: Boolean = false,
 ) {
     val isGenerating: Boolean
         get() = streamState is AiStreamState.Loading || streamState is AiStreamState.Streaming
@@ -63,6 +68,8 @@ private data class MaterialLocalState(
     val selectedSavedArtifactId: String? = null,
     val isSaving: Boolean = false,
     val statusMessage: String? = null,
+    val showReportDialog: Boolean = false,
+    val isSubmittingReport: Boolean = false,
 )
 
 class AiStudyMaterialViewModel(
@@ -124,6 +131,8 @@ class AiStudyMaterialViewModel(
             selectedSavedArtifactId = local.selectedSavedArtifactId,
             isSaving = local.isSaving,
             statusMessage = local.statusMessage,
+            showReportDialog = local.showReportDialog,
+            isSubmittingReport = local.isSubmittingReport,
         )
     }.stateIn(
         scope = viewModelScope,
@@ -311,6 +320,44 @@ class AiStudyMaterialViewModel(
                     selectedSavedNoteDetail = clearedDetail,
                     selectedSavedArtifactId = clearedId,
                     statusMessage = "Saved study notes deleted.",
+                )
+            }
+        }
+    }
+
+    fun openReportDialog() {
+        localState.update { it.copy(showReportDialog = true, statusMessage = null) }
+    }
+
+    fun dismissReportDialog() {
+        localState.update { it.copy(showReportDialog = false) }
+    }
+
+    fun submitOutputReport(
+        reason: AiOutputReportReason,
+        note: String,
+    ) {
+        val local = localState.value
+        if (local.isSubmittingReport) return
+        val displayedNote = local.selectedSavedNoteDetail ?: local.generatedNote
+        viewModelScope.launch {
+            localState.update { it.copy(isSubmittingReport = true) }
+            val result = aiTutorRepository.submitAiOutputReport(
+                AiOutputReportInput(
+                    featureSurface = AiOutputFeatureSurface.STUDY_MATERIAL,
+                    reason = reason,
+                    optionalNote = note,
+                    subjectId = displayedNote?.subjectId ?: resolvedSubject?.id,
+                    topicId = displayedNote?.topicId ?: resolvedTopic?.id,
+                    modelId = displayedNote?.modelId.orEmpty().ifBlank { AiPolicyConstants.PRIMARY_MODEL_ID },
+                    promptVersion = displayedNote?.promptVersion.orEmpty().ifBlank { AiPolicyConstants.PROMPT_VERSION },
+                ),
+            )
+            localState.update {
+                it.copy(
+                    isSubmittingReport = false,
+                    showReportDialog = false,
+                    statusMessage = result.message,
                 )
             }
         }

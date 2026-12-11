@@ -1,7 +1,7 @@
 # Phased Development Roadmap — CadrePrep
 
-**Document Status:** Phase 7A & 7B Complete (Phases 0–7B Complete; Phase 7C Activation & Phase 8 Release Pending Approval)  
-**Rule:** Phases execute sequentially respecting hard technical dependencies. Phase 7A (Admin CMS) and Phase 7B (Monetization Architecture & Readiness) are complete and verified locally; Phase 7C (live Play Console SKUs, server receipt verifier, AdMob/UMP activation) and Phase 8 remain paused pending explicit stakeholder sign-off.
+**Document Status:** Phase 8 Release-Readiness Complete (Built on Phases 0–7B; Phase 7C Disabled by Design; Stopping for Owner Sign-Off Before Live Beta / Deploy)  
+**Rule:** Phases execute sequentially respecting hard technical dependencies. Phase 7A (Admin CMS), Phase 7B (Disabled-by-Design Monetization Readiness), and Phase 8 (Security, Privacy, Room v7 AI Output Reporting, R8/16 KB Hardening, Legal Pages & Closed Beta Prep) are complete and verified locally. Phase 7C (live Play Console SKUs, server receipt verifier, AdMob/UMP activation) remains disabled until explicit stakeholder approval.
 
 ---
 
@@ -15,8 +15,8 @@
 - **Phase 6:** AI tutoring and intelligent recommendations *(Completed — Room v5 + Firebase AI Logic, App Check, Grounded Tutor, Study Plans & Study Material)*
 - **Phase 7A:** Internal Admin CMS, CLI Custom Claims & Pack Publishing *(Completed — React/Vite CMS `/admin/`, CLI `/scripts/admin/`, upgraded `compile_pack.py`, Firestore RBAC rules)*
 - **Phase 7B:** Android Monetization Architecture, Entitlement Cache & Ad/Billing Readiness *(Completed & Disabled by Design — Room v6 `user_entitlements_cache`, `EntitlementValidator`, `PlayBillingGateway`, `AdPolicy`, `MembershipScreen`)*
-- **Phase 7C:** Live Play Console SKUs, Server Receipt Verifier, UMP & AdMob Activation *(Pending Stakeholder Approval)*
-- **Phase 8:** Testing, security, privacy and Play Store release *(Upcoming)*
+- **Phase 7C:** Live Play Console SKUs, Server Receipt Verifier, UMP & AdMob Activation *(Disabled by Design — Pending Stakeholder Approval)*
+- **Phase 8:** Testing, security, privacy, content validation and Closed Beta readiness *(Completed Engineering & Documentation Gate — Stopping for Owner Sign-Off & External Keystore / SME Content / Hosting Deploy)*
 
 ---
 
@@ -136,16 +136,11 @@
 
 ---
 
-## Phase 8: Testing, Security Audit, Privacy & Play Store Release
-- **Objectives:** Execute full security hardening, Play policy verification, real-candidate Closed Beta (~800 verified MCQs), and production Google Play rollout.
-- **Features:**
-  - Finalized ~800+ SME-verified MCQs and 4–6 complete blueprint Mock Exams across FPSC, PPSC, NTS, ETEA, GB, and KP categories.
-  - Public Privacy Policy URL, Terms of Service, and External Web Account Deletion Portal.
-  - Google Play Console Data Safety Form, Content Rating, Store Listing (validated `<= 30` char title, non-affiliation disclosure, authentic screenshots).
-  - 4-week Closed Beta with 50–150 candidates across Federal, Punjab, KP, and Gilgit-Baltistan.
-- **Dependencies:** All Phases 1–7 complete, beta content verified.
-- **Deliverables:** Signed release AAB, Play Console compliance package, beta defect triage report, production monitoring & GCP budget alert configuration.
-- **Technical Risks:** Play Store review rejection (impersonation or Data Safety mismatch); unexpected traffic spike on Firestore/Blaze quotas upon launch.
-- **Testing Requirements:** Full regression suite (`gradle :app:testDebugUnitTest`), JS Firestore rules suite, `compile_applet` + `lint_applet` final verification, manual QA on physical mid-range Android devices (low memory, offline/airplane toggles, Dark mode, TalkBack).
-- **Acceptance Criteria:** Crash-free sessions `>= 99.5%`, `0` unresolved P0/P1 content accuracy issues, all Play Store compliance gates green, explicit stakeholder release sign-off.
-- **Explicit Exclusions:** Post-launch V2 expansions (CSS/PMS/Urdu RTL/MDCAT — queued for post-launch roadmap).
+## Phase 8: Testing, Security Audit, Privacy & Closed Beta Readiness *(Completed Engineering & Documentation Gate — Owner Sign-Off Pending)*
+- **Objectives:** Execute full security/privacy hardening, Room v7 AI output reporting, static legal web pages, honest content readiness auditing, R8/16 KB release verification, and Closed Beta + Play Console readiness documentation built strictly on **Phase 7A + 7B** (without activating Phase 7C).
+- **Delivered Features:**
+  - **Phase 8A:** `android:allowBackup="false"` + XML exclusions (`backup_rules.xml`, `data_extraction_rules.xml`), release log sanitization (`FirestoreErrorHandler`), pack download confinement & byte limits (`PackDownloadManager`), Pakistani `+923XX` phone regex fix (`AiPrivacySanitizer`), Room v7 (`MIGRATION_6_7`, `7.json`, `40` entities adding `ai_output_reports`), accessible **Report AI output** across `AiTutorBottomSheet`, `AiStudyPlanScreen`, and `AiStudyMaterialScreen`, static HTML legal portal under `/hosting/public/`, and `docs/{SECURITY_AUDIT_REPORT,PRIVACY_POLICY,TERMS_OF_SERVICE,DATA_SAFETY_WORKSHEET,ACCOUNT_DELETION_RUNBOOK}.md`.
+  - **Phase 8B:** Honest inventory (`CONTENT_READINESS_REPORT.md`: `0` verified production MCQs/blueprints/packs vs `120` debug-only sample MCQs), 4-week `BETA_TEST_PLAN.md` (with Play `12`-tester / `14`-day personal account gate) and `BETA_TESTER_GUIDE.md`.
+  - **Phase 8C:** Release R8 shrinking/obfuscation (`isMinifyEnabled = true`, `isShrinkResources = true`, `proguard-rules.pro`), Settings Legal/Privacy/Deletion dialogs, `8/8` `.so` ELF `16 KB` alignment verified (`0x4000`), `PLAY_CONSOLE_RELEASE_CHECKLIST.md`, `RELEASE_RUNBOOK.md`, and 25-section `PHASE_8_IMPLEMENTATION_REPORT.md`.
+- **Verification Results:** `98` Android tests (`97` passed, `1` skipped `FirebaseAiLiveSmokeTest`, `0` failed), `13/13` Firestore emulator tests, `4/4` CLI tests, `3/3` Python compiler tests, `7/7` Admin Vitest tests, `:app:lintDebug` (`0` errors), `:app:minifyReleaseWithR8`, `:app:mergeReleaseAssets` clean, `8/8` `.so` 16 KB aligned. `:app:packageRelease` awaits external upload keystore (`my-upload-key.jks`).
+- **Remaining Owner Actions (`MANUAL ACTION REQUIRED`):** Fill `[OWNER INPUT REQUIRED]` entity/email fields, deploy `/hosting/public/` and `firestore.rules`, supply upload keystore, curate SME-verified MCQs (`~800`), and run Play Closed Beta (`12+` testers / `14+` days).

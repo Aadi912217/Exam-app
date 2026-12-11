@@ -3,9 +3,11 @@ package com.azanahmed.cadreprep.feature.ai.data
 import com.azanahmed.cadreprep.core.common.AppClock
 import com.azanahmed.cadreprep.core.common.AppDispatchers
 import com.azanahmed.cadreprep.core.database.dao.AiArtifactDao
+import com.azanahmed.cadreprep.core.database.entity.AiOutputReportEntity
 import com.azanahmed.cadreprep.core.database.entity.AiSavedArtifactEntity
 import com.azanahmed.cadreprep.core.datastore.PreferencesRepository
 import com.azanahmed.cadreprep.core.model.AiArtifactType
+import com.azanahmed.cadreprep.core.model.AiOutputReportStatus
 import com.azanahmed.cadreprep.core.model.AiPolicyConstants
 import com.azanahmed.cadreprep.core.model.Subject
 import com.azanahmed.cadreprep.core.model.Topic
@@ -14,6 +16,8 @@ import com.azanahmed.cadreprep.core.sync.ActiveOwnerProvider
 import com.azanahmed.cadreprep.feature.ai.domain.AiConversationTurn
 import com.azanahmed.cadreprep.feature.ai.domain.AiErrorKind
 import com.azanahmed.cadreprep.feature.ai.domain.AiFailure
+import com.azanahmed.cadreprep.feature.ai.domain.AiOutputReportInput
+import com.azanahmed.cadreprep.feature.ai.domain.AiOutputReportSubmissionResult
 import com.azanahmed.cadreprep.feature.ai.domain.AiQuestionContext
 import com.azanahmed.cadreprep.feature.ai.domain.AiQuickPrompt
 import com.azanahmed.cadreprep.feature.ai.domain.AiStreamState
@@ -79,6 +83,8 @@ interface AiTutorRepository {
     suspend fun deleteArtifact(artifactId: String)
 
     suspend fun clearSavedArtifacts(type: AiArtifactType)
+
+    suspend fun submitAiOutputReport(input: AiOutputReportInput): AiOutputReportSubmissionResult
 }
 
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -92,6 +98,7 @@ class DefaultAiTutorRepository(
     private val clock: AppClock,
     private val dispatchers: AppDispatchers,
     private val isDebugContentAllowed: Boolean,
+    private val aiOutputReportGateway: AiOutputReportGateway = LocalAuditAiOutputReportGateway(),
 ) : AiTutorRepository {
 
     private val json = Json {
@@ -543,6 +550,91 @@ class DefaultAiTutorRepository(
             aiArtifactDao.deleteByTypeForOwner(ownerId, type)
         }
     }
+
+    override suspend fun submitAiOutputReport(input: AiOutputReportInput): AiOutputReportSubmissionResult =
+        withContext(dispatchers.io) {
+            val ownerId = activeOwnerProvider.ensureInitialized()
+            val now = clock.nowEpochMs()
+            val reportId = "ai_rep_${UUID.randomUUID()}"
+            val sanitizedNote = AiPrivacySanitizer.sanitizeUserInput(input.optionalNote)
+            val modelId = input.modelId.ifBlank { AiPolicyConstants.PRIMARY_MODEL_ID }
+            val promptVersion = input.promptVersion.ifBlank { AiPolicyConstants.PROMPT_VERSION }
+
+            val baseEntity = AiOutputReportEntity(
+                reportId = reportId,
+                ownerId = ownerId,
+                featureSurface = input.featureSurface,
+                reason = input.reason,
+                sanitizedNote = sanitizedNote,
+                subjectId = input.subjectId,
+                topicId = input.topicId,
+                questionId = input.questionId,
+                modelId = modelId,
+                promptVersion = promptVersion,
+                reportStatus = AiOutputReportStatus.QUEUED_OFFLINE,
+                createdAtEpochMs = now,
+                updatedAtEpochMs = now,
+            )
+
+            if (!connectivityMonitor.isNetworkConnected()) {
+                aiArtifactDao.upsertOutputReport(baseEntity)
+                return@withContext AiOutputReportSubmissionResult.SavedOffline(
+                    reportId = reportId,
+                    message = "You are offline. Report saved locally on this device without personal identifiers or chat history.",
+                )
+            }
+
+            val payload = SanitizedAiOutputReportPayload(
+                reportId = reportId,
+                featureSurface = input.featureSurface,
+                reason = input.reason,
+                sanitizedNote = sanitizedNote,
+                subjectId = input.subjectId,
+                topicId = input.topicId,
+                questionId = input.questionId,
+                modelId = modelId,
+                promptVersion = promptVersion,
+                createdAtEpochMs = now,
+            )
+
+            val outcome = runCatching {
+                aiOutputReportGateway.submitReport(payload)
+            }.getOrElse { error ->
+                AiOutputReportRemoteOutcome.Failed(
+                    error.message ?: "Unable to transmit report right now; saved locally on this device.",
+                )
+            }
+
+            when (outcome) {
+                is AiOutputReportRemoteOutcome.Sent -> {
+                    aiArtifactDao.upsertOutputReport(
+                        baseEntity.copy(reportStatus = AiOutputReportStatus.SUBMITTED),
+                    )
+                    AiOutputReportSubmissionResult.Submitted(
+                        reportId = reportId,
+                        message = outcome.message,
+                    )
+                }
+                is AiOutputReportRemoteOutcome.QueuedOffline -> {
+                    aiArtifactDao.upsertOutputReport(
+                        baseEntity.copy(reportStatus = AiOutputReportStatus.QUEUED_OFFLINE),
+                    )
+                    AiOutputReportSubmissionResult.SavedOffline(
+                        reportId = reportId,
+                        message = outcome.message,
+                    )
+                }
+                is AiOutputReportRemoteOutcome.Failed -> {
+                    aiArtifactDao.upsertOutputReport(
+                        baseEntity.copy(reportStatus = AiOutputReportStatus.FAILED),
+                    )
+                    AiOutputReportSubmissionResult.Failed(
+                        reportId = reportId,
+                        message = outcome.message,
+                    )
+                }
+            }
+        }
 
     private suspend fun checkPreflightFailure(
         questionContext: AiQuestionContext?,

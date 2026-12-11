@@ -44,7 +44,7 @@ object AiPrivacySanitizer {
 
     private val emailRegex = Regex("[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\\.[A-Za-z]{2,}")
     private val cnicRegex = Regex("\\b\\d{5}-?\\d{7}-?\\d\\b")
-    private val phoneRegex = Regex("(?:\\+92|03)\\d{2}[-\\s]?\\d{7}\\b")
+    private val phoneRegex = Regex("(?:\\+92[-\\s]?3\\d{2}|03\\d{2})[-\\s]?\\d{7}\\b")
 
     fun sanitizeUserInput(raw: String): String {
         val trimmed = raw.trim().take(AiPolicyConstants.MAX_FOLLOW_UP_CHARS)

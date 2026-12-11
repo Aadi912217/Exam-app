@@ -45,11 +45,13 @@ import com.azanahmed.cadreprep.feature.account.data.FirebaseGoogleAuthGateway
 import com.azanahmed.cadreprep.feature.account.data.GoogleAuthGateway
 import com.azanahmed.cadreprep.feature.account.domain.AccountDeletionUseCase
 import com.azanahmed.cadreprep.feature.account.domain.AccountMergeUseCase
+import com.azanahmed.cadreprep.feature.ai.data.AiOutputReportGateway
 import com.azanahmed.cadreprep.feature.ai.data.AiTutorGateway
 import com.azanahmed.cadreprep.feature.ai.data.AiTutorRepository
 import com.azanahmed.cadreprep.feature.ai.data.AiUsageLimiter
 import com.azanahmed.cadreprep.feature.ai.data.DefaultAiTutorRepository
 import com.azanahmed.cadreprep.feature.ai.data.FirebaseAiTutorGateway
+import com.azanahmed.cadreprep.feature.ai.data.LocalAuditAiOutputReportGateway
 import com.azanahmed.cadreprep.feature.ai.domain.ExplainQuestionWithAiUseCase
 import com.azanahmed.cadreprep.feature.ai.domain.GenerateAiStudyMaterialUseCase
 import com.azanahmed.cadreprep.feature.ai.domain.GenerateAiStudyPlanUseCase
@@ -123,6 +125,7 @@ interface AppContainer {
     val restoreActiveMockAttemptUseCase: RestoreActiveMockAttemptUseCase
     val aiUsageLimiter: AiUsageLimiter
     val aiTutorGateway: AiTutorGateway
+    val aiOutputReportGateway: AiOutputReportGateway
     val aiTutorRepository: AiTutorRepository
     val explainQuestionWithAiUseCase: ExplainQuestionWithAiUseCase
     val generateAiStudyPlanUseCase: GenerateAiStudyPlanUseCase
@@ -474,6 +477,9 @@ class DefaultAppContainer(
     override val aiTutorGateway: AiTutorGateway =
         FirebaseAiTutorGateway(firebaseEnvironment = firebaseEnvironment)
 
+    override val aiOutputReportGateway: AiOutputReportGateway =
+        LocalAuditAiOutputReportGateway()
+
     override val aiTutorRepository: AiTutorRepository =
         DefaultAiTutorRepository(
             aiTutorGateway = aiTutorGateway,
@@ -485,6 +491,7 @@ class DefaultAppContainer(
             clock = clock,
             dispatchers = dispatchers,
             isDebugContentAllowed = isDebugContentAllowed,
+            aiOutputReportGateway = aiOutputReportGateway,
         )
 
     override val explainQuestionWithAiUseCase: ExplainQuestionWithAiUseCase =

@@ -1,0 +1,86 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Account &amp; Data Deletion — CadrePrep</title>
+  <style>
+    :root {
+      --bg: #f8faf9;
+      --surface: #ffffff;
+      --text: #162420;
+      --muted: #4b5d57;
+      --primary: #0f6b4e;
+      --border: #d7e2dd;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.65;
+    }
+    header, main, footer {
+      max-width: 860px;
+      margin: 0 auto;
+      padding: 20px;
+    }
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 22px;
+      margin-bottom: 16px;
+    }
+    a { color: var(--primary); }
+    footer {
+      font-size: 0.9rem;
+      color: var(--muted);
+      border-top: 1px solid var(--border);
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <p><a href="/">← Back to CadrePrep Home</a></p>
+    <h1>Account &amp; Data Deletion — CadrePrep</h1>
+    <p>Applies to <strong>CadrePrep</strong> (<code>com.azanahmed.cadreprep</code>) published by <code>[OWNER INPUT REQUIRED: Publisher / Legal Entity Name]</code>.</p>
+  </header>
+
+  <main>
+    <section class="card">
+      <h2>Option 1: Instant In-App Deletion (Recommended)</h2>
+      <ol>
+        <li>Open <strong>CadrePrep</strong> on your Android device while signed in with your Google account and connected to the internet.</li>
+        <li>Tap <strong>Settings → Account &amp; Cloud Sync</strong> (or <strong>Settings → Privacy, Legal &amp; Data Control → Account &amp; Data Deletion</strong>).</li>
+        <li>Tap <strong>Delete Account &amp; Data</strong> and confirm your Google re-authentication prompt.</li>
+        <li>CadrePrep immediately erases your private Firestore user profile and subcollections, deletes your Firebase Authentication record, purges all signed-in Room database tables on the device, and returns the app cleanly to Guest Mode.</li>
+      </ol>
+    </section>
+
+    <section class="card">
+      <h2>Option 2: Request Deletion After Uninstalling the App</h2>
+      <p>If you have already uninstalled CadrePrep and want your cloud account and synced history deleted without reinstalling:</p>
+      <ol>
+        <li>Send an email from the <strong>exact Google account email address</strong> linked to your CadrePrep profile to <code>[OWNER INPUT REQUIRED: Official Support Email]</code> with the subject line: <code>CadrePrep Account Deletion Request</code>.</li>
+        <li>For security, CadrePrep staff will verify email ownership before purging your Firebase Authentication account and Firestore <code>/users/{uid}</code> data.</li>
+        <li>Verified requests are completed within <strong>[OWNER INPUT REQUIRED: e.g., 14 calendar days]</strong> with confirmation sent to the requesting email address.</li>
+      </ol>
+    </section>
+
+    <section class="card">
+      <h2>What Is Deleted vs. Retained</h2>
+      <ul>
+        <li><strong>Deleted Immediately:</strong> Firebase Auth user record, cloud profile (name, email, photo URL), preferences, bookmarks, attempt events, practice sessions, mock exam attempts, daily challenge history, installed pack states, question reports under your user path, and all signed-in local device tables (including local saved AI plans/notes and local AI output reports if deleted in-app).</li>
+        <li><strong>Guest Mode Data:</strong> Guest Mode data never leaves your device. Uninstalling CadrePrep or clearing app storage deletes all Guest Mode records permanently.</li>
+        <li><strong>De-Identified Editorial Logs:</strong> Any editorial action already recorded against corrected MCQs retains no personal email, display name, or user profile details.</li>
+      </ul>
+    </section>
+  </main>
+
+  <footer>
+    <p><a href="/">Home</a> · <a href="/privacy-policy/">Privacy Policy</a> · <a href="/terms-of-service/">Terms of Service</a></p>
+  </footer>
+</body>
+</html>

@@ -18,10 +18,15 @@ import androidx.compose.foundation.selection.selectable
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowRight
 import androidx.compose.material.icons.outlined.AutoAwesome
+import androidx.compose.material.icons.outlined.DeleteOutline
+import androidx.compose.material.icons.outlined.Description
 import androidx.compose.material.icons.outlined.DownloadForOffline
 import androidx.compose.material.icons.outlined.PersonOutline
+import androidx.compose.material.icons.outlined.Policy
 import androidx.compose.material.icons.outlined.VerifiedUser
 import androidx.compose.material.icons.outlined.WorkspacePremium
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
@@ -32,6 +37,7 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
@@ -461,6 +467,74 @@ fun SettingsScreen(
                     }
                 }
 
+                // Privacy, Terms & Data Control
+                item {
+                    SectionHeader(
+                        title = stringResource(R.string.settings_legal_section_title),
+                        subtitle = stringResource(R.string.settings_legal_section_subtitle),
+                    )
+                }
+                item {
+                    Card(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .testTag("settings_legal_card"),
+                        shape = MaterialTheme.shapes.large,
+                        colors = CardDefaults.cardColors(
+                            containerColor = MaterialTheme.colorScheme.surface,
+                        ),
+                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                    ) {
+                        Column(
+                            modifier = Modifier.padding(16.dp),
+                            verticalArrangement = Arrangement.spacedBy(10.dp),
+                        ) {
+                            OutlinedButton(
+                                onClick = { viewModel.openLegalDialog(SettingsLegalDialog.PRIVACY_POLICY) },
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .heightIn(min = 48.dp)
+                                    .testTag("settings_privacy_policy_button"),
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Outlined.Policy,
+                                    contentDescription = null,
+                                    modifier = Modifier.padding(end = 8.dp),
+                                )
+                                Text(stringResource(R.string.settings_privacy_policy_label))
+                            }
+                            OutlinedButton(
+                                onClick = { viewModel.openLegalDialog(SettingsLegalDialog.TERMS_OF_SERVICE) },
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .heightIn(min = 48.dp)
+                                    .testTag("settings_terms_button"),
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Outlined.Description,
+                                    contentDescription = null,
+                                    modifier = Modifier.padding(end = 8.dp),
+                                )
+                                Text(stringResource(R.string.settings_terms_label))
+                            }
+                            OutlinedButton(
+                                onClick = { viewModel.openLegalDialog(SettingsLegalDialog.ACCOUNT_DELETION) },
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .heightIn(min = 48.dp)
+                                    .testTag("settings_deletion_help_button"),
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Outlined.DeleteOutline,
+                                    contentDescription = null,
+                                    modifier = Modifier.padding(end = 8.dp),
+                                )
+                                Text(stringResource(R.string.settings_deletion_guide_label))
+                            }
+                        }
+                    }
+                }
+
                 // About CadrePrep & version
                 item {
                     SectionHeader(title = "About CadrePrep")
@@ -515,5 +589,117 @@ fun SettingsScreen(
             onAccept = viewModel::acceptAiConsentFromSettings,
             onDecline = viewModel::dismissAiDisclosureDialog,
         )
+    }
+
+    when (uiState.activeLegalDialog) {
+        SettingsLegalDialog.PRIVACY_POLICY -> {
+            AlertDialog(
+                onDismissRequest = viewModel::dismissLegalDialog,
+                modifier = Modifier.testTag("settings_privacy_policy_dialog"),
+                title = { Text(stringResource(R.string.settings_privacy_policy_label)) },
+                text = {
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text(
+                            text = "CadrePrep works 100% locally in Guest Mode by default. We never collect CNIC numbers, GPS location, contacts, or device photo/media permissions.",
+                            style = MaterialTheme.typography.bodyMedium,
+                        )
+                        Text(
+                            text = "• Optional Google Sign-In syncs only your bookmarks, practice/mock history, daily challenges, preferences, and verified question reports to your private Firebase Firestore scope.",
+                            style = MaterialTheme.typography.bodySmall,
+                        )
+                        Text(
+                            text = "• Optional AI Study Assistant sends only minimized study context and sanitized follow-up prompts (never your email, UID, CNIC, or phone number).",
+                            style = MaterialTheme.typography.bodySmall,
+                        )
+                        Text(
+                            text = "• Closed Beta builds have zero live ads and zero paid purchases active.",
+                            style = MaterialTheme.typography.bodySmall,
+                        )
+                    }
+                },
+                confirmButton = {
+                    TextButton(
+                        onClick = viewModel::dismissLegalDialog,
+                        modifier = Modifier.testTag("settings_legal_dialog_close"),
+                    ) {
+                        Text("Close")
+                    }
+                },
+            )
+        }
+        SettingsLegalDialog.TERMS_OF_SERVICE -> {
+            AlertDialog(
+                onDismissRequest = viewModel::dismissLegalDialog,
+                modifier = Modifier.testTag("settings_terms_dialog"),
+                title = { Text(stringResource(R.string.settings_terms_label)) },
+                text = {
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text(
+                            text = "CadrePrep is an independent educational self-study companion for Pakistani competitive examinations and is not affiliated with FPSC, PPSC, NTS, ETEA, KPPSC, Gilgit-Baltistan authorities, or any government body.",
+                            style = MaterialTheme.typography.bodyMedium,
+                        )
+                        Text(
+                            text = "• Scores, analytics, and custom simulations are for personal practice only and do not represent official merit rankings.",
+                            style = MaterialTheme.typography.bodySmall,
+                        )
+                        Text(
+                            text = "• AI Tutor explanations and notes are supplementary learning aids; always verify official rules, syllabus updates, and dates on official authority websites.",
+                            style = MaterialTheme.typography.bodySmall,
+                        )
+                    }
+                },
+                confirmButton = {
+                    TextButton(
+                        onClick = viewModel::dismissLegalDialog,
+                        modifier = Modifier.testTag("settings_legal_dialog_close"),
+                    ) {
+                        Text("Close")
+                    }
+                },
+            )
+        }
+        SettingsLegalDialog.ACCOUNT_DELETION -> {
+            AlertDialog(
+                onDismissRequest = viewModel::dismissLegalDialog,
+                modifier = Modifier.testTag("settings_deletion_help_dialog"),
+                title = { Text(stringResource(R.string.settings_deletion_guide_label)) },
+                text = {
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text(
+                            text = "You can permanently delete your CadrePrep Google cloud account, private Firestore sync data, Firebase Auth user record, and local signed-in database records directly from Account & Cloud Sync.",
+                            style = MaterialTheme.typography.bodyMedium,
+                        )
+                        Text(
+                            text = "• Guest Mode users can also clear local preparation history or uninstall the app, which leaves zero cloud account records behind.",
+                            style = MaterialTheme.typography.bodySmall,
+                        )
+                        Text(
+                            text = "• External Deletion Portal URL and support email will be published alongside Closed Beta / Play Console setup ([OWNER INPUT REQUIRED]).",
+                            style = MaterialTheme.typography.bodySmall,
+                        )
+                    }
+                },
+                confirmButton = {
+                    Button(
+                        onClick = {
+                            viewModel.dismissLegalDialog()
+                            onOpenAccount()
+                        },
+                        modifier = Modifier.testTag("settings_open_account_from_deletion"),
+                    ) {
+                        Text("Open Account & Deletion")
+                    }
+                },
+                dismissButton = {
+                    TextButton(
+                        onClick = viewModel::dismissLegalDialog,
+                        modifier = Modifier.testTag("settings_legal_dialog_close"),
+                    ) {
+                        Text("Close")
+                    }
+                },
+            )
+        }
+        null -> Unit
     }
 }

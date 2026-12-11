@@ -290,8 +290,13 @@ class AccountMergeUseCase(
                     // Clear guest account preferences so guest resets cleanly if user signs out later
                     accountDao.deletePreferences(guestId)
 
-                    // Reassign local-only AI saved learning artifacts (never synced to cloud)
+                    // Reassign local-only AI saved learning artifacts and AI output reports (never synced to cloud)
                     ownerDataDao.reassignAiArtifacts(
+                        sourceOwnerId = guestId,
+                        targetOwnerId = targetOwnerId,
+                        nowEpochMs = now,
+                    )
+                    ownerDataDao.reassignAiOutputReports(
                         sourceOwnerId = guestId,
                         targetOwnerId = targetOwnerId,
                         nowEpochMs = now,

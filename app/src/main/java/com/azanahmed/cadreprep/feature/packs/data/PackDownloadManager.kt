@@ -47,15 +47,27 @@ class OkHttpPackDownloader(
         expectedSizeBytes: Long,
         onProgress: suspend (Int) -> Unit,
     ): Result<File> = withContext(dispatchers.io) {
+        if (!PACK_ID_REGEX.matches(packId)) {
+            return@withContext Result.failure(IllegalArgumentException("Invalid content pack identifier."))
+        }
+        if (version < 1) {
+            return@withContext Result.failure(IllegalArgumentException("Content pack version must be >= 1."))
+        }
         if (!downloadUrl.startsWith("https://")) {
             return@withContext Result.failure(IllegalArgumentException("Only HTTPS content pack URLs are permitted."))
+        }
+        val normalizedSha = expectedSha256.trim().lowercase(Locale.ROOT)
+        if (!SHA256_REGEX.matches(normalizedSha)) {
+            return@withContext Result.failure(IllegalArgumentException("Invalid content pack SHA-256 digest."))
         }
         if (expectedSizeBytes > MAX_COMPRESSED_BYTES) {
             return@withContext Result.failure(IllegalArgumentException("Content pack exceeds maximum allowed size (25 MB)."))
         }
 
-        val tempFile = File(packsDir, "${packId}_v${version}.json.gz.tmp")
-        val targetFile = File(packsDir, "${packId}_v${version}.json.gz")
+        val tempFile = resolveConfinedPackFile("${packId}_v${version}.json.gz.tmp")
+            ?: return@withContext Result.failure(SecurityException("Resolved temp pack path escapes packs directory."))
+        val targetFile = resolveConfinedPackFile("${packId}_v${version}.json.gz")
+            ?: return@withContext Result.failure(SecurityException("Resolved target pack path escapes packs directory."))
         if (tempFile.exists()) tempFile.delete()
 
         try {
@@ -95,10 +107,10 @@ class OkHttpPackDownloader(
                 }
 
                 val actualSha = digest.digest().joinToString("") { "%02x".format(it) }
-                if (!actualSha.equals(expectedSha256.trim(), ignoreCase = true)) {
+                if (!actualSha.equals(normalizedSha, ignoreCase = true)) {
                     tempFile.delete()
                     throw SecurityException(
-                        "Pack checksum mismatch (expected ${expectedSha256.lowercase(Locale.ROOT)}, got $actualSha).",
+                        "Pack checksum mismatch (expected $normalizedSha, got $actualSha).",
                     )
                 }
 
@@ -124,6 +136,9 @@ class OkHttpPackDownloader(
             try {
                 if (!file.exists()) {
                     return@withContext Result.failure(IOException("Downloaded pack file missing: ${file.name}"))
+                }
+                if (!isInsidePacksDir(file)) {
+                    return@withContext Result.failure(SecurityException("Pack file is outside confined content packs directory."))
                 }
                 val out = ByteArrayOutputStream()
                 GZIPInputStream(FileInputStream(file)).use { gzipIn ->
@@ -151,11 +166,27 @@ class OkHttpPackDownloader(
         if (localFilePath.isNullOrBlank()) return
         runCatching {
             val file = File(localFilePath)
-            if (file.exists()) file.delete()
+            if (isInsidePacksDir(file) && file.exists()) {
+                file.delete()
+            }
         }
     }
 
+    private fun resolveConfinedPackFile(fileName: String): File? {
+        val baseCanonical = packsDir.canonicalFile
+        val candidate = File(baseCanonical, fileName).canonicalFile
+        val prefix = baseCanonical.path.let { if (it.endsWith(File.separator)) it else "$it${File.separator}" }
+        return candidate.takeIf { it.path.startsWith(prefix) }
+    }
+
+    private fun isInsidePacksDir(file: File): Boolean {
+        val basePath = packsDir.canonicalPath.let { if (it.endsWith(File.separator)) it else "$it${File.separator}" }
+        return file.canonicalPath.startsWith(basePath)
+    }
+
     companion object {
+        val PACK_ID_REGEX = Regex("^[a-zA-Z0-9_-]{1,128}$")
+        val SHA256_REGEX = Regex("^[0-9a-f]{64}$")
         const val MAX_COMPRESSED_BYTES = 25L * 1024L * 1024L
         const val MAX_DECOMPRESSED_BYTES = 50L * 1024L * 1024L
     }

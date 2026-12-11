@@ -767,11 +767,40 @@ object DatabaseMigrations {
         }
     }
 
+    val MIGRATION_6_7: Migration = object : Migration(6, 7) {
+        override fun migrate(db: SupportSQLiteDatabase) {
+            db.execSQL(
+                """
+                CREATE TABLE IF NOT EXISTS `ai_output_reports` (
+                    `report_id` TEXT NOT NULL,
+                    `owner_id` TEXT NOT NULL,
+                    `feature_surface` TEXT NOT NULL,
+                    `reason` TEXT NOT NULL,
+                    `sanitized_note` TEXT NOT NULL,
+                    `subject_id` TEXT,
+                    `topic_id` TEXT,
+                    `question_id` TEXT,
+                    `model_id` TEXT NOT NULL,
+                    `prompt_version` TEXT NOT NULL,
+                    `report_status` TEXT NOT NULL,
+                    `created_at_epoch_ms` INTEGER NOT NULL,
+                    `updated_at_epoch_ms` INTEGER NOT NULL,
+                    PRIMARY KEY(`report_id`)
+                )
+                """.trimIndent(),
+            )
+            db.execSQL(
+                "CREATE INDEX IF NOT EXISTS `idx_aor_owner_created` ON `ai_output_reports` (`owner_id`, `created_at_epoch_ms`)",
+            )
+        }
+    }
+
     val ALL_MIGRATIONS: Array<Migration> = arrayOf(
         MIGRATION_1_2,
         MIGRATION_2_3,
         MIGRATION_3_4,
         MIGRATION_4_5,
         MIGRATION_5_6,
+        MIGRATION_6_7,
     )
 }

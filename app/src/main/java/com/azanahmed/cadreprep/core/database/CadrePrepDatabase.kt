@@ -23,6 +23,7 @@ import com.azanahmed.cadreprep.core.database.dao.RevisionDao
 import com.azanahmed.cadreprep.core.database.dao.SeedMetadataDao
 import com.azanahmed.cadreprep.core.database.dao.SyncDao
 import com.azanahmed.cadreprep.core.database.entity.AccountPreferenceEntity
+import com.azanahmed.cadreprep.core.database.entity.AiOutputReportEntity
 import com.azanahmed.cadreprep.core.database.entity.AiSavedArtifactEntity
 import com.azanahmed.cadreprep.core.database.entity.AuthoritySourceEntity
 import com.azanahmed.cadreprep.core.database.entity.BookmarkEntity
@@ -103,9 +104,10 @@ import com.azanahmed.cadreprep.core.database.migration.DatabaseMigrations
         ContentPackEntity::class,
         QuestionSnapshotEntity::class,
         AiSavedArtifactEntity::class,
+        AiOutputReportEntity::class,
         EntitlementCacheEntity::class,
     ],
-    version = 6,
+    version = 7,
     exportSchema = true,
 )
 @TypeConverters(DatabaseConverters::class)

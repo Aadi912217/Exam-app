@@ -223,3 +223,34 @@ data class SavedAiArtifactSummary(
     val createdAtEpochMs: Long,
     val updatedAtEpochMs: Long,
 )
+
+data class AiOutputReportInput(
+    val featureSurface: com.azanahmed.cadreprep.core.model.AiOutputFeatureSurface,
+    val reason: com.azanahmed.cadreprep.core.model.AiOutputReportReason,
+    val optionalNote: String = "",
+    val subjectId: String? = null,
+    val topicId: String? = null,
+    val questionId: String? = null,
+    val modelId: String = AiPolicyConstants.PRIMARY_MODEL_ID,
+    val promptVersion: String = AiPolicyConstants.PROMPT_VERSION,
+)
+
+sealed interface AiOutputReportSubmissionResult {
+    val reportId: String
+    val message: String
+
+    data class Submitted(
+        override val reportId: String,
+        override val message: String,
+    ) : AiOutputReportSubmissionResult
+
+    data class SavedOffline(
+        override val reportId: String,
+        override val message: String,
+    ) : AiOutputReportSubmissionResult
+
+    data class Failed(
+        override val reportId: String,
+        override val message: String,
+    ) : AiOutputReportSubmissionResult
+}

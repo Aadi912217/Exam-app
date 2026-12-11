@@ -8,7 +8,7 @@ CadrePrep is an independent, Android-first competitive examination preparation p
 
 ---
 
-## Current Project Status: Phase 7A & 7B Complete (Stopping for Approval Before Phase 7C / Phase 8)
+## Current Project Status: Phase 8 Release-Readiness Complete (Built on Phase 7A & 7B; Phase 7C Disabled by Design; Stopping for Owner Sign-Off)
 
 **Application Identity:**
 - **Display Name:** `CadrePrep`
@@ -26,7 +26,9 @@ CadrePrep is an independent, Android-first competitive examination preparation p
 - **Phase 7A — Internal Admin CMS, CLI Custom Claims & Pack Publishing:** React 19 + TypeScript + Vite Internal Admin Console (`/admin/`), Firebase Auth custom-claim RBAC provisioning scripts (`/scripts/admin/` supporting `SUPER_ADMIN`, `CONTENT_EDITOR`, `CONTENT_REVIEWER`, `REPORT_MODERATOR`), zero-trust `firestore.rules` + `firestore.indexes.json` enforcing author != reviewer separation, AI human-review locks, Current Affairs temporal validation, immutable revisions & `adminAuditLogs`, client-admin 7-day >= 3 distinct-reporter triage (`editorialReportTriage`), and upgraded deterministic `tools/pack-compiler/compile_pack.py` with version overwrite protection and rollback history.
 - **Phase 7B — Android Monetization Architecture, Play Billing & Ad Readiness (Disabled by Design):** Room schema v6 (`MIGRATION_5_6`, `6.json`, 39 tables adding `user_entitlements_cache`), `billing-ktx:7.1.1` adapter (`PlayBillingGateway`), pure `EntitlementValidator` (rejecting unverified client claims, enforcing bounded 7-day offline grace, guaranteeing 100% permanent non-lockout for core study/analytics/AI/history), read-only Firestore `/users/{uid}/entitlements` & `/subscriptions`, `AdPolicy` + `DefaultAdConsentManager` (strictly inactive in Phase 7B with zero AdMob App ID or live/test ad units, and permanent prohibition on Practice/Mock/DailyChallenge/Scoring/MistakesReview), and `MembershipScreen` accessible from `Settings`.
 
-*(Phase 7C live Play Console SKU / server receipt verifier / UMP & AdMob activation and Phase 8 release hardening await explicit stakeholder approval.)*
+- **Phase 8 — Release Readiness, Security, Privacy, Content Validation & Closed Beta Prep:** Room schema v7 (`MIGRATION_6_7`, `7.json`, `40` entities adding `ai_output_reports`), accessible **Report AI output** across AI Tutor / Study Plan / Study Material with `AiPrivacySanitizer` (`+923XX` regex fix), `allowBackup="false"` + XML backup/transfer exclusions, release log PII suppression, pack path/size hardening, release R8 shrinking & obfuscation (`proguard-rules.pro` + `mapping.txt`), `8/8` `.so` ELF `16 KB` page-size alignment verified (`0x4000`), Settings Legal/Privacy/Deletion dialogs + static HTML legal bundle under `/hosting/public/`, honest `0`-verified-MCQ inventory report, 4-week Closed Beta plan, and Play Console compliance checklist (`97/97` active Android tests + `13/13` Firestore emulator tests passing).
+
+*(Phase 7C live Play Console SKUs / server receipt verifier / AdMob activation remain **`DISABLED BY DESIGN`**; live Firebase Hosting deploy, upload keystore AAB packaging, verified beta MCQs, and Play Console upload await owner input & explicit approval.)*
 
 ---
 
@@ -55,6 +57,13 @@ CadrePrep is an independent, Android-first competitive examination preparation p
 - `docs/PHASE_5_IMPLEMENTATION_REPORT.md` — Phase 5 audit, Room v4 migration, sync/content-pack/account verification
 - `docs/PHASE_6_IMPLEMENTATION_REPORT.md` — Phase 6 deliverables, Room v5 migration, AI Tutor/Notes/Study Plan verification
 - `docs/PHASE_7_IMPLEMENTATION_REPORT.md` — Phase 7A & 7B audit report, verification matrix, and manual Phase 7C action items
+- `docs/PHASE_8_IMPLEMENTATION_REPORT.md` — Comprehensive 25-section Phase 8 release-readiness, security, content & Closed Beta report
+- `docs/SECURITY_AUDIT_REPORT.md` — Threat model, P0–P2 audit ledger, and supply-chain vulnerability assessment
+- `docs/PRIVACY_POLICY.md` & `docs/TERMS_OF_SERVICE.md` — Legal policy mirrors matching `/hosting/public/` static pages
+- `docs/DATA_SAFETY_WORKSHEET.md` & `docs/ACCOUNT_DELETION_RUNBOOK.md` — Play Console Data Safety mapping & dual deletion runbook
+- `docs/CONTENT_READINESS_REPORT.md` — Honest seed vs production MCQ/blueprint inventory (`0` verified currently)
+- `docs/BETA_TEST_PLAN.md` & `docs/BETA_TESTER_GUIDE.md` — 4-week Closed Beta plan & tester instructions
+- `docs/PLAY_CONSOLE_RELEASE_CHECKLIST.md` & `docs/RELEASE_RUNBOOK.md` — Play Store compliance checklist, signing & rollback guide
 
 ---
 
@@ -63,9 +72,10 @@ CadrePrep is an independent, Android-first competitive examination preparation p
 Use `./gradlew` (or `gradle`):
 
 ```bash
-# Android debug build, JVM unit + Robolectric Room/Compose tests, release Kotlin & lint
+# Android debug build, JVM unit + Robolectric Room/Compose tests, release Kotlin, R8, native libs & lint
 ./gradlew :app:testDebugUnitTest --console=plain
-./gradlew :app:compileDebugKotlin :app:compileReleaseKotlin :app:lintDebug :app:mergeReleaseAssets --console=plain
+./gradlew :app:compileReleaseKotlin :app:lintDebug :app:mergeReleaseAssets :app:mergeReleaseNativeLibs --console=plain
+./gradlew :app:minifyReleaseWithR8 --console=plain
 
 # Internal Admin CMS (/admin/)
 npm --prefix admin run typecheck

@@ -1,7 +1,7 @@
 # Content Strategy & Quality Governance — CadrePrep
 
-**Document Status:** Phase 7A Editorial CMS & Deterministic Pack Compiler Implemented (`catalog_seed_v1.json` + `/admin/` + `tools/pack-compiler/compile_pack.py`)  
-**Initial Beta Planning Target:** ~800 carefully reviewed MCQs + complete mock examination blueprints across initial examination categories (quality-gated; never filled with unverified or AI-auto-published content).
+**Document Status:** Phase 7A Editorial CMS & Deterministic Pack Compiler Implemented + Phase 8B Content Readiness Audited (`catalog_seed_v1.json` + `/admin/` + `tools/pack-compiler/compile_pack.py`; see `CONTENT_READINESS_REPORT.md`)  
+**Current Verified Production Inventory:** `0` `VERIFIED + PUBLISHED` production MCQs / mock blueprints / remote packs (`120` `UNDER_REVIEW`/`UNPUBLISHED` debug sample MCQs strictly isolated from release builds). Initial Closed Beta planning target remains ~800 human-SME-verified MCQs + complete mock blueprints before scaling external cohorts.
 
 ---
 

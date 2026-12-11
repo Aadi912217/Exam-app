@@ -38,4 +38,12 @@
     <string name="ai_consent_summary">Before sending a prompt to Gemini via Firebase AI Logic, review what CadrePrep shares: only the current question context, your typed follow-up (max 500 characters), or minimized subject/topic study summaries. CadrePrep never sends your name, email, Google UID, CNIC, or raw attempt logs.</string>
     <string name="membership_title">Membership &amp; Plans (Preview)</string>
     <string name="membership_subtitle">Permanent free access, entitlement status &amp; Phase 7B readiness</string>
+    <string name="settings_legal_section_title">Privacy, Legal &amp; Data Control</string>
+    <string name="settings_legal_section_subtitle">Review privacy commitments, terms of service, and account deletion</string>
+    <string name="settings_privacy_policy_label">Privacy Policy</string>
+    <string name="settings_terms_label">Terms of Service</string>
+    <string name="settings_deletion_guide_label">Account &amp; Data Deletion</string>
+    <string name="ai_report_output_action">Report AI Output</string>
+    <string name="ai_report_dialog_title">Report AI Output</string>
+    <string name="ai_report_dialog_subtitle">Help improve educational quality. Only the selected category, your optional note (without emails, phone numbers, or CNIC), subject/topic IDs, and model ID are recorded. Chat transcripts and account identifiers are not attached.</string>
 </resources>

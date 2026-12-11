@@ -4,14 +4,18 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import com.azanahmed.cadreprep.core.database.repository.QuestionRepository
+import com.azanahmed.cadreprep.core.model.AiOutputFeatureSurface
+import com.azanahmed.cadreprep.core.model.AiOutputReportReason
 import com.azanahmed.cadreprep.core.model.AiPolicyConstants
 import com.azanahmed.cadreprep.feature.ai.data.AiTutorRepository
 import com.azanahmed.cadreprep.feature.ai.domain.AiConversationTurn
 import com.azanahmed.cadreprep.feature.ai.domain.AiErrorKind
 import com.azanahmed.cadreprep.feature.ai.domain.AiFailure
+import com.azanahmed.cadreprep.feature.ai.domain.AiOutputReportInput
 import com.azanahmed.cadreprep.feature.ai.domain.AiQuestionContext
 import com.azanahmed.cadreprep.feature.ai.domain.AiQuickPrompt
 import com.azanahmed.cadreprep.feature.ai.domain.AiStreamState
+import com.azanahmed.cadreprep.feature.ai.domain.AiTurnRole
 import com.azanahmed.cadreprep.feature.ai.domain.ExplainQuestionWithAiUseCase
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
@@ -36,6 +40,9 @@ data class AiQuestionTutorUiState(
     val activePreset: AiQuickPrompt? = null,
     val pendingRequest: PendingTutorRequest? = null,
     val lastExecutedRequest: PendingTutorRequest? = null,
+    val showReportDialog: Boolean = false,
+    val isSubmittingReport: Boolean = false,
+    val reportStatusMessage: String? = null,
 ) {
     val isBusy: Boolean
         get() = streamState is AiStreamState.Loading || streamState is AiStreamState.Streaming
@@ -169,6 +176,55 @@ class AiQuestionTutorViewModel(
         }
     }
 
+    fun openReportDialog() {
+        _uiState.update {
+            it.copy(
+                showReportDialog = true,
+                reportStatusMessage = null,
+            )
+        }
+    }
+
+    fun dismissReportDialog() {
+        _uiState.update { it.copy(showReportDialog = false) }
+    }
+
+    fun submitOutputReport(
+        reason: AiOutputReportReason,
+        note: String,
+    ) {
+        val state = _uiState.value
+        if (state.isSubmittingReport) return
+        val context = state.questionContext
+        val modelId = state.conversationTurns
+            .lastOrNull { it.role == AiTurnRole.MODEL }
+            ?.modelId
+            ?.takeIf { it.isNotBlank() }
+            ?: AiPolicyConstants.PRIMARY_MODEL_ID
+
+        viewModelScope.launch {
+            _uiState.update { it.copy(isSubmittingReport = true) }
+            val result = aiTutorRepository.submitAiOutputReport(
+                AiOutputReportInput(
+                    featureSurface = AiOutputFeatureSurface.QUESTION_TUTOR,
+                    reason = reason,
+                    optionalNote = note,
+                    subjectId = context?.subjectId,
+                    topicId = context?.topicId,
+                    questionId = context?.questionId,
+                    modelId = modelId,
+                ),
+            )
+            _uiState.update {
+                it.copy(
+                    isSubmittingReport = false,
+                    showReportDialog = false,
+                    reportStatusMessage = result.message,
+                )
+            }
+        }
+    }
+
     fun closeSheet() {
         activeStreamJob?.cancel()
         activeStreamJob = null
@@ -218,6 +274,7 @@ class AiQuestionTutorViewModel(
                 lastExecutedRequest = request,
                 followUpInput = if (followUp != null) "" else it.followUpInput,
                 streamState = AiStreamState.Loading,
+                reportStatusMessage = null,
             )
         }
 

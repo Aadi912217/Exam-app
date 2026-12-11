@@ -246,4 +246,28 @@ class DatabaseConverters {
     fun toVerificationSource(value: String): com.azanahmed.cadreprep.core.model.VerificationSource =
         runCatching { com.azanahmed.cadreprep.core.model.VerificationSource.valueOf(value) }
             .getOrDefault(com.azanahmed.cadreprep.core.model.VerificationSource.UNVERIFIED_CLIENT_CLAIM)
+
+    @TypeConverter
+    fun fromAiOutputFeatureSurface(value: com.azanahmed.cadreprep.core.model.AiOutputFeatureSurface): String = value.name
+
+    @TypeConverter
+    fun toAiOutputFeatureSurface(value: String): com.azanahmed.cadreprep.core.model.AiOutputFeatureSurface =
+        runCatching { com.azanahmed.cadreprep.core.model.AiOutputFeatureSurface.valueOf(value) }
+            .getOrDefault(com.azanahmed.cadreprep.core.model.AiOutputFeatureSurface.QUESTION_TUTOR)
+
+    @TypeConverter
+    fun fromAiOutputReportReason(value: com.azanahmed.cadreprep.core.model.AiOutputReportReason): String = value.name
+
+    @TypeConverter
+    fun toAiOutputReportReason(value: String): com.azanahmed.cadreprep.core.model.AiOutputReportReason =
+        runCatching { com.azanahmed.cadreprep.core.model.AiOutputReportReason.valueOf(value) }
+            .getOrDefault(com.azanahmed.cadreprep.core.model.AiOutputReportReason.OTHER)
+
+    @TypeConverter
+    fun fromAiOutputReportStatus(value: com.azanahmed.cadreprep.core.model.AiOutputReportStatus): String = value.name
+
+    @TypeConverter
+    fun toAiOutputReportStatus(value: String): com.azanahmed.cadreprep.core.model.AiOutputReportStatus =
+        runCatching { com.azanahmed.cadreprep.core.model.AiOutputReportStatus.valueOf(value) }
+            .getOrDefault(com.azanahmed.cadreprep.core.model.AiOutputReportStatus.QUEUED_OFFLINE)
 }
